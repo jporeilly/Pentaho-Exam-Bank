@@ -611,10 +611,18 @@ export function layoutCertificate(f: CertificateFields, measure: Measure): Op[] 
       k: "text", x: cx, y: cy + 3, text: "P",
       size: 46, font: "serif", weight: "bold", colour: "#ffffff", centred: true,
     });
+    // Centred HERE, not by the backend: it is tracked, and neither backend
+    // centres a tracked run. The canvas steps it glyph by glyph from x, so
+    // `centred` started the word at the seal's centre and ran it out of
+    // the disc; jsPDF centres on the untracked width, leaving it ~9pt
+    // right. The visible run is the glyphs plus a gap between each pair.
+    const seal = CREDENTIAL_WORDS[f.credential].seal;
+    const track = 1.8;
+    const sealW = measure(seal, 7, "sans", "bold") + track * (seal.length - 1);
     ops.push({
-      k: "text", x: cx, y: cy + 26, text: CREDENTIAL_WORDS[f.credential].seal,
+      k: "text", x: cx - sealW / 2, y: cy + 26, text: seal,
       size: 7, font: "sans", weight: "bold", colour: "#ffffff",
-      tracking: 1.8, centred: true,
+      tracking: track,
     });
     // Break AT the dash and drop it: the line break already says what
     // the dash said, and left in it dangles at the end of line one.
