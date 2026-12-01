@@ -12,6 +12,7 @@
  */
 import { useEffect, useState } from "react";
 import {
+  Award,
   BookOpen,
   ChartColumn,
   ClipboardCheck,
@@ -35,6 +36,7 @@ export type Tab =
   | "bank"
   | "report"
   | "results"
+  | "accreditation"
   | "import"
   | "chat"
   | "exam"
@@ -88,6 +90,11 @@ export function navGroups(questions?: number): NavGroup[] {
       ],
     },
     {
+      // Not a stage of the question work: what a learner is given at the end.
+      heading: "Learners",
+      items: [{ id: "accreditation", label: "Accreditation", icon: Award }],
+    },
+    {
       heading: "System",
       items: [
         { id: "settings", label: "Settings", icon: Settings },
@@ -133,7 +140,7 @@ export function SideNav({
   return (
     <nav className={"rail" + (collapsed ? " is-collapsed" : "")} aria-label="Sections">
       {navGroups(questions).map((group) => (
-        // group-content / group-questions / group-system: each stage of the
+        // group-content / group-questions / group-learners / group-system: each stage of the
         // work has its colour (icons, heading, the current page's bar).
         <div className={`rail__group group-${group.heading.toLowerCase()}`} key={group.heading}>
           {/* Still rendered when collapsed, for screen readers: the grouping

@@ -22,10 +22,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SideNav, type Tab } from "./SideNav";
 
-const HEADINGS = ["Content", "Questions", "System"];
+const HEADINGS = ["Content", "Questions", "Learners", "System"];
 const ITEMS = [
   "Courses", "Generate", "Import", "AI Chat",
   "Bank", "Report", "Exam paper", "Publish",
+  "Accreditation",
   "Settings", "Admin", "Documentation",
 ];
 
@@ -52,6 +53,7 @@ describe("the rail", () => {
     expect(groups).toEqual([
       "rail__group group-content",
       "rail__group group-questions",
+      "rail__group group-learners",
       "rail__group group-system",
     ]);
   });

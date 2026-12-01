@@ -31,6 +31,7 @@ PDF exam; **Settings**, **Admin** and **Documentation** look after the app.
 - [Review: moving a question through its statuses](docs/guides/06-review.md)
 - [The Report](docs/guides/07-report.md) — Bloom levels and the certification bars.
 - [Results](docs/guides/10-results.md) — how each question performs with real candidates.
+- [Accreditation](docs/guides/11-accreditation.md) — issue a course accreditation by hand, for someone who completed a course outside the app.
 - [Building a printed exam paper](docs/guides/08-exam-paper.md)
 - [Publishing to a course](docs/guides/09-publishing.md)
 
