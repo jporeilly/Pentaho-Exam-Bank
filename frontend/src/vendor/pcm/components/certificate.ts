@@ -251,18 +251,29 @@ export function wrap(
   return lines;
 }
 
+/** One pen stroke: a start point, then a run of [c1x,c1y,c2x,c2y,x,y]. */
+type Stroke = {
+  start: [number, number];
+  curves: Array<[number, number, number, number, number, number]>;
+};
+
 /**
- * A stand-in handwritten signature.
+ * Stand-in handwritten signatures, one per signatory, keyed by the name as
+ * course.json gives it (compared case- and space-insensitively).
  *
  * Drawn as bezier strokes rather than set in a script font: it keeps the
  * certificate free of an embedded typeface and its licence, and it is
  * honest about what this is — a printed mark, not a captured autograph.
- * Coordinates live in a 0..200 × 0..56 box, scaled by the caller.
+ * Coordinates live in a 0..270 × 0..62 box, scaled by the caller.
+ *
+ * Keyed, not shared: until 2026-12-01 there was ONE drawing, a "J. Allaway",
+ * printed above whatever name course.json held, so changing the signatory to
+ * Cameron Fortier would have put his name under someone else's mark. A
+ * signatory with no drawing here gets the rule and the printed name only,
+ * never another person's signature. Add a drawing here when the signatory
+ * changes.
  */
-const SIGNATURE: Array<{
-  start: [number, number];
-  curves: Array<[number, number, number, number, number, number]>;
-}> = [
+const JASON_ALLAWAY: Stroke[] = [
   // Capital J — looped head, long stem, descender hooking left.
   {
     start: [34, 6],
@@ -316,6 +327,71 @@ const SIGNATURE: Array<{
     ],
   },
 ];
+
+const CAMERON_FORTIER: Stroke[] = [
+  // Capital C — one open bowl, its tail running on into the lower case.
+  { start: [44, 14], curves: [[36, 4, 10, 8, 8, 28], [6, 46, 26, 54, 40, 46]] },
+  // "ameron" — a small loop, three humps, an e-loop, r, o and n.
+  {
+    start: [40, 46],
+    curves: [
+      [46, 38, 52, 32, 58, 36],
+      [63, 40, 58, 48, 53, 44],
+      [49, 40, 58, 34, 63, 44],
+      [66, 36, 70, 32, 73, 40],
+      [75, 32, 79, 31, 81, 40],
+      [83, 32, 87, 31, 89, 44],
+      [92, 38, 100, 32, 102, 37],
+      [104, 42, 95, 43, 96, 38],
+      [98, 33, 104, 40, 108, 44],
+      [111, 36, 114, 33, 118, 36],
+      [121, 38, 120, 44, 126, 40],
+      [131, 34, 136, 38, 132, 44],
+      [128, 48, 126, 38, 136, 40],
+      [140, 34, 144, 34, 146, 44],
+    ],
+  },
+  // Capital F — a leaning stem, a sweeping top bar and a short crossbar.
+  { start: [168, 8], curves: [[166, 24, 162, 40, 156, 56]] },
+  { start: [150, 12], curves: [[162, 4, 182, 6, 196, 8]] },
+  { start: [156, 30], curves: [[162, 28, 170, 28, 176, 29]] },
+  // "ortier" — o, r, a tall t, i, e and r, out into the exit stroke.
+  {
+    start: [176, 40],
+    curves: [
+      [180, 32, 188, 32, 186, 40],
+      [184, 46, 176, 44, 182, 36],
+      [186, 34, 192, 36, 196, 42],
+      [198, 34, 202, 32, 206, 36],
+      [208, 26, 210, 16, 211, 14],
+      [212, 24, 210, 38, 216, 44],
+      [220, 38, 222, 34, 224, 40],
+      [226, 36, 232, 34, 236, 40],
+      [240, 34, 242, 32, 246, 38],
+      [250, 44, 256, 40, 262, 32],
+    ],
+  },
+  // The t's crossbar and the i's dot.
+  { start: [204, 26], curves: [[210, 24, 216, 24, 222, 26]] },
+  { start: [224, 28], curves: [[225, 27, 226, 27, 227, 28]] },
+  // Terminal flourish sweeping back beneath the name.
+  { start: [262, 32], curves: [[258, 54, 210, 62, 140, 59], [90, 57, 50, 56, 30, 59]] },
+];
+
+/** Case- and space-insensitive, so "Cameron  Fortier " still finds his. */
+function signatoryKey(name: string): string {
+  return name.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+const SIGNATURES: Record<string, Stroke[]> = {
+  [signatoryKey("Jason Allaway")]: JASON_ALLAWAY,
+  [signatoryKey("Cameron Fortier")]: CAMERON_FORTIER,
+};
+
+/** The drawn signature for this signatory, or null when there is none. */
+export function signatureFor(name: string | null): Stroke[] | null {
+  return name ? SIGNATURES[signatoryKey(name)] ?? null : null;
+}
 
 /**
  * Turn the fields into an ordered list of draw ops.
@@ -493,7 +569,7 @@ export function layoutCertificate(f: CertificateFields, measure: Measure): Op[] 
     const ruleY = PAGE_H - 112;
     const scale = 0.56;
     const topY = ruleY - 40;
-    for (const stroke of SIGNATURE) {
+    for (const stroke of signatureFor(f.signatoryName) ?? []) {
       ops.push({
         k: "path",
         start: [M + stroke.start[0] * scale, topY + stroke.start[1] * scale],
