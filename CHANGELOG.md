@@ -7,6 +7,8 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+## [1.22.0] - 2026-12-04
+
 ### Added
 
 - **Issue a course accreditation by hand.** A new **Accreditation** screen,
