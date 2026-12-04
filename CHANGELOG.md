@@ -19,6 +19,16 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
   the copy drifts from a Content Manager checkout. No email or score is printed;
   the reference reads `M-<date>-<hash>` so a hand-issued one is never mistaken
   for an exam attempt. New `GET /api/accreditations/courses`; adds `jspdf`.
+- **Replace a question that is too like another.** In the Report's *Nearest*
+  column, a question 35% or more like another in its exam gets a red
+  **Replace** pill, about the top 6% of the bank. The pill writes a completely
+  new question for the slot (same course section, Bloom level, difficulty and
+  shape; a different fact) rather than a rewording. The new question is scored
+  against the whole exam and the old question, and the model is asked again,
+  up to three times, while it stays at 35% or more. Accepting saves it under
+  the same id and sends it to SME review, with the reason in its history. New
+  `POST /api/questions/{id}/ai/replace` and `.../ai/replace/accept`;
+  `replaceAt` in `/api/report`.
 
 ## [1.21.1] - 2026-10-22
 

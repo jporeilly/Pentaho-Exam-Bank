@@ -1005,6 +1005,24 @@ export interface AiRewrite {
   unchanged: boolean;
 }
 
+/** A NEW question proposed for a slot whose question is too like another
+ *  (`/ai/replace`). Writes nothing until accepted. */
+export interface AiReplacement extends AiRewrite {
+  /** The question as the proposal was made from it. */
+  original: Question;
+  /** What the old question was too like, before. */
+  before: (ReportNearest & { stem: string }) | null;
+  /** The new question's nearest neighbour in the exam. */
+  nearest: (ReportNearest & { stem: string }) | null;
+  /** How like the old question the new one is, %. */
+  likeOld: number;
+  attempts: number;
+  /** False when every attempt stayed at or above `replaceAt`. */
+  distinct: boolean;
+  replaceAt: number;
+  groundedOn: string;
+}
+
 /** Counts for one set of questions — the bank, an exam, or a workshop.
  *  Every Bloom level and status is present, zero or not. */
 export interface ReportSummary {
@@ -1116,6 +1134,9 @@ export interface ReportItem {
 
 export interface Report extends ReportSummary {
   levels: string[];
+  /** Nearest-neighbour score (%) at or above which the report offers to
+   *  replace a question with a new one. Absent from a server before 1.27. */
+  replaceAt?: number;
   statuses: { id: string; label: string }[];
   coursesConfigured: boolean;
   exams: ReportExam[];
@@ -1469,6 +1490,23 @@ export const api = {
     request<AiRewrite>(`/api/questions/${encodeURIComponent(id)}/ai/rewrite`, {
       method: "POST",
       body: JSON.stringify({ instruction }),
+    }),
+  /** Write a completely new question for this one's slot: same course
+   *  section, level and shape, different fact. Writes nothing. */
+  aiReplace: (id: string) =>
+    request<AiReplacement>(`/api/questions/${encodeURIComponent(id)}/ai/replace`, {
+      method: "POST",
+    }),
+  /** Save a replacement; the question goes to SME review. */
+  acceptReplacement: (id: string, r: AiReplacement) =>
+    request<Question>(`/api/questions/${encodeURIComponent(id)}/ai/replace/accept`, {
+      method: "POST",
+      body: JSON.stringify({
+        original: r.original,
+        proposed: r.proposed,
+        nearest_id: r.before?.id ?? "",
+        nearest_score: r.before?.score ?? 0,
+      }),
     }),
   /** The template every question is written to. */
   houseStyle: () => request<{ sections: HouseStyleSection[] }>("/api/house-style"),

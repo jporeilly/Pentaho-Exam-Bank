@@ -1082,6 +1082,33 @@ header.bar::after {
 .sim-badge.overlap b { background: #fdefd6; color: #7c3a0a; }
 .sim-badge.duplicate b { background: var(--bad); color: #fff; }
 .sim-badge .mono { color: var(--text-faint); font-size: 11.5px; }
+
+/* The Replace pill: at or above the report's replaceAt, a question can be
+   swapped for a completely new one (ReplaceDialog). */
+button.replace-pill {
+  display: block; margin-top: 4px; padding: 1px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+  background: var(--bad); color: #fff; border: 0; cursor: pointer; vertical-align: middle;
+}
+button.replace-pill:hover { filter: brightness(1.08); }
+.replace-backdrop {
+  position: fixed; inset: 0; z-index: 50; background: rgba(40, 30, 15, 0.35);
+  display: flex; align-items: flex-start; justify-content: center; padding: 5vh 16px; overflow: auto;
+}
+.replace-dialog { width: min(1100px, 100%); padding: 18px 22px; }
+.replace-dialog h3 { margin: 0 0 4px; }
+.replace-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 12px; }
+.replace-cols h4 { margin: 0 0 6px; }
+.replace-q .scenario { color: var(--text-dim); margin: 0 0 6px; }
+.replace-q .stem { font-weight: 600; margin: 0 0 8px; }
+.replace-opts { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 4px; }
+.replace-opts .opt { padding: 4px 10px; border-radius: 6px; background: var(--bg-input); font-size: 13px; }
+.replace-why, .replace-near { font-size: 12.5px; }
+.replace-scores { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 8px; font-size: 12.5px; }
+.replace-score b { padding: 1px 6px; border-radius: 999px; background: var(--c-ok-soft, #e6efdb); }
+.replace-score.high b { background: var(--bad); color: #fff; }
+.replace-problems { font-size: 12.5px; color: var(--c-bad-ink, #8a1c1c); }
+.replace-actions { margin-top: 14px; gap: 8px; }
+@media (max-width: 800px) { .replace-cols { grid-template-columns: 1fr; } }
 .sim-summary { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12.5px; color: var(--text-dim); }
 .sim-summary strong { color: var(--text-strong); font-variant-numeric: tabular-nums; }
 .sim-hist { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 5px; align-items: end;

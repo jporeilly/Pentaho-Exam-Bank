@@ -8,7 +8,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from ...core import providers, question_refinement
+from ...core import providers, question_generation, question_refinement, question_replacement, similarity
 from ...core.bank import BLOOM_LEVELS, DIFFICULTIES, STATUS_LABELS, STATUS_TRANSITIONS, STATUSES, ExamBankDB
 from ...core.course_filing import refile_id
 from ...core.explanation_style import explanation_notes
@@ -642,3 +642,109 @@ def ai_answer_key(question_id: str, db: ExamBankDB = Depends(get_db)) -> dict[st
         "analysis": found["analysis"],
         "groundedOn": grounding.label,
     }
+
+
+# --- Replace a question that is too like another --------------------------
+#
+# The report offers this on a question whose nearest neighbour in its exam
+# scores at or above similarity.REPLACE_AT. Not the rewrite: a reworded copy
+# is still the same question. The proposal is a NEW question from the same
+# course pages, in the same slot (id, module, difficulty, Bloom level, place
+# in the pool); taking it saves it and sends it to SME review.
+
+REPLACE_EDITOR = "AI replace (too similar)"
+
+
+def _exam_of(db: ExamBankDB, question) -> list:
+    """Every question in ``question``'s exam, as the report groups them."""
+    if not question.certification_id:
+        return [question]
+    total = db.search_count(certification_id=question.certification_id)
+    return db.search(limit=max(total, 1), sort="course",
+                     certification_id=question.certification_id)
+
+
+@router.post("/api/questions/{question_id}/ai/replace")
+def ai_replace_question(question_id: str, db: ExamBankDB = Depends(get_db)) -> dict[str, Any]:
+    """Propose a new question for this one's slot. Writes nothing."""
+    question = db.get(question_id)
+    if question is None:
+        raise HTTPException(404, f"No question '{question_id}'.")
+    exam = _exam_of(db, question)
+    before = similarity.nearest_to(question, [q for q in exam if q.id != question.id])
+    grounding = _grounding(db, question)
+    if not grounding.text.strip():
+        raise HTTPException(
+            422,
+            "There are no course pages to write a new question from: the question "
+            "names no lab or module of a course this bank can read.",
+        )
+    model = _ai_model()
+    made = question_replacement.replace_question(
+        question, exam, grounding.text,
+        generate=question_generation.generate_questions,
+        model=model, base_url=config.ollama_url, source_title=grounding.label,
+    )
+    if made is None:
+        raise HTTPException(
+            502,
+            "The model did not return a usable question. Try again, or a larger model.",
+        )
+    stems = {q.id: q.stem for q in exam}
+    body = _proposal_json(question, made.proposed)
+    # A replacement is meant to change everything; "what the rewrite took out"
+    # would list every word of the old question and say nothing.
+    body["notes"] = [n for n in body["notes"]
+                     if n["message"] not in {m for _f, m in preservation_notes(question, made.proposed)}]
+    body.update({
+        # The question as this proposal was made from it; accepting sends it
+        # back so a question edited meanwhile is not overwritten.
+        "original": question_json(question),
+        "before": {**before, "stem": stems.get(before["id"], "")} if before else None,
+        "nearest": {**made.nearest, "stem": stems.get(made.nearest["id"], "")} if made.nearest else None,
+        "likeOld": made.like_old,
+        "attempts": made.attempts,
+        "distinct": made.distinct,
+        "replaceAt": round(similarity.REPLACE_AT * 100),
+        "groundedOn": grounding.label,
+    })
+    return body
+
+
+class AcceptReplacementRequest(BaseModel):
+    #: The question as the proposal was made from it, so a question someone
+    #: edited meanwhile is not overwritten.
+    original: dict[str, Any]
+    proposed: dict[str, Any]
+    #: For the review history: what it was too like, and how like.
+    nearest_id: str = ""
+    nearest_score: int = 0
+
+
+@router.post("/api/questions/{question_id}/ai/replace/accept")
+def accept_replacement(
+    question_id: str, body: AcceptReplacementRequest, db: ExamBankDB = Depends(get_db)
+) -> dict[str, Any]:
+    """Save a replacement and send the question to SME review."""
+    current = db.get(question_id)
+    if current is None:
+        raise HTTPException(404, f"No question '{question_id}'.")
+    if question_json(current) != body.original:
+        raise HTTPException(409, "The question has changed since the new one was written. "
+                                 "Ask for a new question again.")
+    fields = [f for f in question_replacement.CONTENT_FIELDS if f in _EDITABLE]
+    changes = {f: body.proposed[f] for f in fields if f in body.proposed}
+    _apply_edits(db, current, changes, REPLACE_EDITOR)
+    question = db.get(current.id) or current
+    why = (f"Replaced with a new question: the old one was {body.nearest_score}% like "
+           f"{body.nearest_id}." if body.nearest_id else "Replaced with a new question.")
+    for status in _REPLACED_TO_REVIEW.get(question.status, []):
+        question.transition(status, sme_name=REPLACE_EDITOR, comment=why)
+    db.save(question)
+    return question_json(question)
+
+
+#: A new question is reviewed whatever the old one's status was. Rejected and
+#: retired questions are not in any paper, so the report never offers them.
+_REPLACED_TO_REVIEW = {"draft": ["sme_review"], "approved": ["sme_review"],
+                       "revised": ["sme_review"], "sme_review": []}

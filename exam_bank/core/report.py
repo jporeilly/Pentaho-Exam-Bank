@@ -367,6 +367,9 @@ def build_report(db: ExamBankDB, courses_dir: Optional[Path] = None) -> dict[str
         "statuses": [{"id": s, "label": STATUS_LABELS.get(s, s)} for s in STATUSES],
         "bars": {str(k): v for k, v in BARS.items()},
         "coursesConfigured": courses_dir is not None,
+        # At or above this nearest-neighbour score the report offers to
+        # replace a question with a new one (similarity.REPLACE_AT).
+        "replaceAt": round(similarity.REPLACE_AT * 100),
         **_summary(questions),
         "exams": exams,
         # Certifications with nothing in them. Counted rather than listed: they
