@@ -24,6 +24,7 @@ import {
   type ReportSummary,
 } from "./api";
 import { Formatted } from "./inlineFormat";
+import { offersReplace, ReplaceDialog } from "./ReplaceDialog";
 
 const pct = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0);
 
@@ -276,6 +277,8 @@ export function ReportPane({ openCourse = "" }: { openCourse?: string }) {
   const [error, setError] = useState("");
   const [chosen, setChosen] = useState("");
   const [level, setLevel] = useState("All");
+  /** The question whose replacement is being written, if any. */
+  const [replacing, setReplacing] = useState<ReportItem | null>(null);
 
   const load = useCallback(() => {
     setError("");
@@ -502,6 +505,13 @@ export function ReportPane({ openCourse = "" }: { openCourse?: string }) {
           Each question&rsquo;s most similar other question in this exam, scored 0&ndash;100% on the
           wording of its scenario, question and correct answer. 55% and above is a likely duplicate;
           40&ndash;54% is worth a look.
+          {report.replaceAt != null && (
+            <>
+              {" "}
+              At {report.replaceAt}% or more a red <b>Replace</b> pill writes a completely new
+              question for that slot, not a reworded one.
+            </>
+          )}
         </p>
         <div className="card">
           <Similarity exam={exam} items={mine} />
@@ -572,6 +582,16 @@ export function ReportPane({ openCourse = "" }: { openCourse?: string }) {
                   </td>
                   <td className="nowrap">
                     <NearestBadge nearest={q.nearest} />
+                    {offersReplace(q, report.replaceAt) && (
+                      <button
+                        type="button"
+                        className="replace-pill"
+                        title={`${q.nearest!.score}% like ${q.nearest!.id}: write a completely new question in its place`}
+                        onClick={() => setReplacing(q)}
+                      >
+                        Replace
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -584,6 +604,16 @@ export function ReportPane({ openCourse = "" }: { openCourse?: string }) {
             : `Showing ${shown.length} of ${mine.length}, ${level} only`}
         </p>
       </section>
+      {replacing && (
+        <ReplaceDialog
+          item={replacing}
+          onClose={() => setReplacing(null)}
+          onReplaced={() => {
+            setReplacing(null);
+            load();
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -51,3 +51,37 @@ correct answer(s), weighting words by how rare they are within the exam, so a
 course's own vocabulary does not make all of its questions look alike. Wrong
 answers are left out: they are varied on purpose. Across the course exams the
 median nearest neighbour scores about 18%, and 45% is already rare.
+
+## Replacing a question that is too like another
+
+At **35% or more**, a red **Replace** pill appears under the question's score in
+the **Nearest** column (not for rejected or retired questions, which are in no
+paper). 35% catches about the top 6% of the bank; a lower line such as 20%
+would flag nearly half of it, only for sharing the course's vocabulary.
+
+**Replace** writes a *completely new* question for that slot, not a reworded
+one. The new question comes from the same course section, at the same Bloom
+level and difficulty, with the same number of answers. The model is shown the
+old question and every other question in the exam, and told not to repeat any
+of them. The new question is then scored against the whole exam, the old
+question included. If it is still 35% or more like any of them, the model is
+asked again, up to three times.
+
+The dialog shows the question now and the proposed one side by side, with two
+scores:
+
+- **Like the old one**: how much of the old question survives.
+- **Nearest in the exam**: the new question's closest neighbour.
+
+A score at 35% or more is red. If every attempt stayed that close, the dialog
+says so and shows the least close attempt.
+
+- **Accept & send to review** saves it: the question keeps its id and its place
+  in the pool, and goes to **SME review** whatever its status was. Its history
+  says what it replaced and why, and the old wording is kept in its version
+  history.
+- **Write another** asks again.
+- **Cancel** saves nothing.
+
+Nothing changes until you accept. Replacing one question of a pair usually
+clears both, because its twin no longer has a close neighbour.

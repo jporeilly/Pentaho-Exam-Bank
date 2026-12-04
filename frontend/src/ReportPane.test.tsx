@@ -319,3 +319,101 @@ describe("question similarity", () => {
     );
   });
 });
+describe("replacing a question that is too like another", () => {
+  const Q = (id: string, stem: string) => ({
+    id, scenario: "", stem, question_type: "single" as const, key: `Key of ${id}`, keys: [],
+    key_source_text: "", distractors: ["d1", "d2", "d3"], option_order: [], explanation: "",
+    topic: "See It Work", tags: [], difficulty: "Medium", bloom_level: "Analyze",
+    certification_id: "c-lab", pool_order: 0, status: "approved", assigned_sme: "",
+    review_history: [], version_history: [], updated_at: "",
+  });
+  const PROPOSAL = {
+    original: Q("q-analyze", "Stem of q-analyze"),
+    proposed: Q("q-analyze", "A brand new question about group claims?"),
+    problems: [], notes: [], unchanged: false,
+    before: { id: "q-apply", score: 62, band: "duplicate", stem: "Stem of q-apply" },
+    nearest: { id: "q-understand", score: 21, band: "distinct", stem: "Stem of q-understand" },
+    likeOld: 12, attempts: 2, distinct: true, replaceAt: 35, groundedOn: "See It Work",
+  };
+  const withPairs = (replaceAt: number | null = 35) =>
+    report({
+      ...(replaceAt == null ? {} : { replaceAt }),
+      items: [
+        item("q-analyze", "c-lab", "Analyze", { poolOrder: 0, status: "approved", nearest: { id: "q-apply", score: 62, band: "duplicate" } }),
+        item("q-understand", "c-lab", "Understand", { poolOrder: 1, nearest: { id: "q-apply", score: 34, band: "distinct" } }),
+        item("q-apply", "c-lab", "Apply", { poolOrder: 2, status: "retired", nearest: { id: "q-analyze", score: 62, band: "duplicate" } }),
+        item("m1-q1", "c-di", "Remember", { poolOrder: 0, nearest: null }),
+      ],
+    });
+
+  /** Answers by route; records every call as "METHOD path". */
+  function route(reports: Report[]) {
+    const calls: string[] = [];
+    let n = 0;
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
+      const path = String(url);
+      calls.push(`${init?.method ?? "GET"} ${path}`);
+      let body: unknown = {};
+      if (path.endsWith("/api/report")) body = reports[Math.min(n++, reports.length - 1)];
+      else if (path.endsWith("/ai/replace")) body = PROPOSAL;
+      else if (path.endsWith("/ai/replace/accept")) body = { ...PROPOSAL.proposed, status: "sme_review" };
+      return Promise.resolve(new Response(JSON.stringify(body), {
+        status: 200, headers: { "Content-Type": "application/json" },
+      }));
+    });
+    return calls;
+  }
+
+  it("offers Replace only at or above the line, and not for retired questions", async () => {
+    route([withPairs()]);
+    render(<ReportPane />);
+    await screen.findByText("Stem of q-understand");
+    const pills = screen.getAllByRole("button", { name: "Replace" });
+    expect(pills).toHaveLength(1); // q-analyze (62%); q-understand is 34%, q-apply retired
+    expect(pills[0].closest("tr")!.textContent).toContain("q-analyze");
+  });
+
+  it("offers nothing when the server does not say where the line is", async () => {
+    route([withPairs(null)]);
+    render(<ReportPane />);
+    await screen.findByText("Stem of q-understand");
+    expect(screen.queryByRole("button", { name: "Replace" })).toBeNull();
+  });
+
+  it("shows the new question beside the old with how alike it is, then saves it", async () => {
+    const after = withPairs();
+    after.items = after.items.map((i) =>
+      i.id === "q-analyze" ? { ...i, status: "sme_review", nearest: { id: "q-understand", score: 21, band: "distinct" as const } } : i);
+    const calls = route([withPairs(), after]);
+    render(<ReportPane />);
+    await userEvent.click(await screen.findByRole("button", { name: "Replace" }));
+
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText("A brand new question about group claims?");
+    expect(dialog.textContent).toContain("Like the old one 12%");
+    expect(dialog.textContent).toContain("62% like q-apply");
+    expect(dialog.textContent).toContain("2 attempts");
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Accept & send to review" }));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(calls).toContain("POST /api/questions/q-analyze/ai/replace");
+    expect(calls).toContain("POST /api/questions/q-analyze/ai/replace/accept");
+    // The report is read again, and the replaced question no longer offers it.
+    expect(calls.filter((c) => c.endsWith("/api/report"))).toHaveLength(2);
+    await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Replace" })).toBeNull());
+  });
+
+  it("asks again on Write another, and Cancel saves nothing", async () => {
+    const calls = route([withPairs()]);
+    render(<ReportPane />);
+    await userEvent.click(await screen.findByRole("button", { name: "Replace" }));
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText("A brand new question about group claims?");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Write another" }));
+    await within(dialog).findByText("A brand new question about group claims?");
+    expect(calls.filter((c) => c.endsWith("/ai/replace"))).toHaveLength(2);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(calls.some((c) => c.endsWith("/accept"))).toBe(false);
+  });
+});

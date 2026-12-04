@@ -36,6 +36,12 @@ DUPLICATE = 0.55
 #: At or above (and below DUPLICATE): sharing a good deal of wording. Worth a
 #: look to confirm the two test different things.
 OVERLAP = 0.40
+#: At or above: close enough to its nearest neighbour that the report offers
+#: to REPLACE the question with a new one. Owner, 2026-12-04, from
+#: the bank's own spread: median 18%, and 35% catches the top 6% (42 of 736)
+#: where 20% would have sent back 43% of the bank for sharing the course's
+#: vocabulary. A replacement must also come in under it.
+REPLACE_AT = 0.35
 
 _STOPWORDS = frozenset("""
 a an the and or of to in on for with by at from as is are was were be been being it its
@@ -97,6 +103,32 @@ def band(score: float) -> str:
     if p >= round(OVERLAP * 100):
         return "overlap"
     return "distinct"
+
+
+def needs_replacing(score_pct: int) -> bool:
+    """Whether a nearest-neighbour score (a whole percentage) calls for a new question."""
+    return score_pct >= round(REPLACE_AT * 100)
+
+
+def scores_against(candidate: Question, others: Sequence[Question]) -> list[tuple[Question, float]]:
+    """``candidate`` scored against each of ``others`` (raw cosine, in order),
+    as the report would score it with the candidate in the exam: IDF over
+    ``others`` plus the candidate."""
+    others = [q for q in others if q is not candidate]
+    if not others:
+        return []
+    vs = _vectors([question_text(q) for q in others] + [question_text(candidate)])
+    return [(q, _cosine(vs[-1], v)) for q, v in zip(others, vs[:-1])]
+
+
+def nearest_to(candidate: Question, others: Sequence[Question]) -> dict | None:
+    """The question in ``others`` most like ``candidate``, as ``{"id", "score",
+    "band"}`` with the score a whole percentage."""
+    scored = scores_against(candidate, others)
+    if not scored:
+        return None
+    q, s = max(scored, key=lambda t: t[1])
+    return {"id": q.id, "score": _pct(s), "band": band(s)}
 
 
 def analyse(questions: Iterable[Question], *, pair_limit: int = 10) -> dict:
