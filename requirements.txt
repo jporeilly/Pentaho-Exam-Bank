@@ -12,6 +12,11 @@ httpx>=0.27.0
 # HTTP layer. This IS the app's surface: the API serves the React front end
 # from frontend/dist at its own root, and there is nothing else.
 fastapi>=0.110
+# FastAPI's telemetry calls opentelemetry's get_logger() with arguments that
+# opentelemetry-api 1.46.0 no longer accepts: every request fails with a
+# TypeError, so the app cannot start. Hold it below 1.46 until FastAPI
+# catches up (found 2026-12-04; 0.143 and 0.165 both break on 1.46).
+opentelemetry-api<1.46
 uvicorn[standard]>=0.29
 
 # Multipart form parsing, which FastAPI needs for the Import pane's file

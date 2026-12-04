@@ -7,6 +7,15 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+### Fixed
+
+- **A rebuild of the bundled Python could ship an app that does not start.**
+  `opentelemetry-api` 1.46.0 changed `get_logger()`, and FastAPI's telemetry
+  calls it on every request, so each one failed with a `TypeError`. The 1.22.0
+  installer is unaffected (its packages were vendored earlier), but changing
+  `requirements.txt` re-resolves them. `requirements.txt` now holds
+  `opentelemetry-api<1.46`.
+
 ## [1.22.0] - 2026-12-04
 
 ### Added
