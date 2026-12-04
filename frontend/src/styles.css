@@ -978,10 +978,11 @@ button.cite:hover:not(:disabled) { background: var(--bg-hover); filter: none; }
   /* The answer colours: a correct answer is green, a distractor rose. */
   --key-bg: #e3f2e1;   --key-line: #2e7d32;   --key-ink: #1d5a22;
   --wrong-bg: #fbe6e1; --wrong-line: #c4452f; --wrong-ink: #8f2617;
-  /* The rail's three groups each get a colour, so where you are says
+  /* The rail's four groups each get a colour, so where you are says
      which stage of the work it is. */
   --group-content: #1d5fbf;
   --group-questions: #16707c;
+  --group-learners: #a55a12;
   --group-system: #6b3fd4;
 }
 
@@ -1001,18 +1002,19 @@ button.secondary.add:hover:not(:disabled),
 button.secondary.info:hover:not(:disabled),
 button.secondary.danger:hover:not(:disabled) { filter: brightness(0.95) saturate(1.2); }
 
-/* A thin band under the header in the rail's three group colours: the one
-   flourish, and it maps onto something (the three stages of the work). */
+/* A thin band under the header in the rail's four group colours: the one
+   flourish, and it maps onto something (the stages of the work). */
 header.bar { position: relative; }
 header.bar::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px;
-  background: linear-gradient(90deg, var(--group-content) 0 33.3%, var(--group-questions) 33.3% 66.6%,
-                              var(--group-system) 66.6% 100%);
+  background: linear-gradient(90deg, var(--group-content) 0 25%, var(--group-questions) 25% 50%,
+                              var(--group-learners) 50% 75%, var(--group-system) 75% 100%);
 }
 
 .rail__group { --group: var(--accent); }
 .rail__group.group-content { --group: var(--group-content); }
 .rail__group.group-questions { --group: var(--group-questions); }
+.rail__group.group-learners { --group: var(--group-learners); }
 .rail__group.group-system { --group: var(--group-system); }
 .rail__group .rail__heading { color: var(--group); }
 .rail__group .rail__item svg { color: var(--group); }
@@ -1286,3 +1288,23 @@ td.empty { text-align: center; color: var(--text-faint); padding: 18px 10px; }
 .results-db .toolbar .field.grow { flex: 1; }
 .results-db .toolbar .field.grow input { width: 100%; }
 .results-db h4 { margin: 18px 0 6px; font-size: 14px; color: var(--text-strong); }
+
+/* ── issue a course accreditation by hand ────────────────────────── */
+/* Form left, preview right: the preview is the point of the screen, so
+   it takes the room; the form keeps the width of its inputs. */
+.accreditation {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.accreditation-actions { margin: 14px 0 0; }
+.accreditation-canvas { margin-top: 6px; line-height: 0; }
+.accreditation-canvas canvas {
+  max-width: 100%;
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+@media (max-width: 900px) {
+  .accreditation { grid-template-columns: 1fr; }
+}

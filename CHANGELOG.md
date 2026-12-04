@@ -7,6 +7,19 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+### Added
+
+- **Issue a course accreditation by hand.** A new **Accreditation** screen,
+  under a new *Learners* heading in the rail, lists every course whose
+  `course.json` has a `completionCertificate` block. Pick one, enter the
+  recipient's name, an optional organisation and the issue date, check the live
+  preview and download the PDF. It is the document a learner gets on passing:
+  drawn by the Content Manager's own `certificate.ts` and `credential.ts`,
+  vendored verbatim under `frontend/src/vendor/pcm`, with a test that fails when
+  the copy drifts from a Content Manager checkout. No email or score is printed;
+  the reference reads `M-<date>-<hash>` so a hand-issued one is never mistaken
+  for an exam attempt. New `GET /api/accreditations/courses`; adds `jspdf`.
+
 ## [1.21.1] - 2026-10-22
 
 ### Fixed

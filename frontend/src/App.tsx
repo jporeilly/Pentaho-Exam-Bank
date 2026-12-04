@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, ApiError, type Health } from "./api";
+import { AccreditationPane } from "./AccreditationPane";
 import { BankPane } from "./BankPane";
 import { CoursesPane } from "./CoursesPane";
 import { AdminPane } from "./AdminPane";
@@ -139,6 +140,7 @@ export function App() {
         {tab === "bank" && <BankPane openCourse={openCourse} onChanged={loadHealth} />}
         {tab === "report" && <ReportPane openCourse={openCourse} />}
         {tab === "results" && <ResultsPane />}
+        {tab === "accreditation" && <AccreditationPane />}
         {tab === "import" && <ImportPane onImported={loadHealth} />}
         {tab === "exam" && <ExamPane />}
         {tab === "publish" && <PublishPane openCourse={openCourse} />}

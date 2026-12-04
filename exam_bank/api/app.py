@@ -23,8 +23,8 @@ from .. import __version__
 from ..core import auto_backup, auto_export, results_schedule
 from ..core.providers import ProviderError
 from .routers import (
-    admin, certifications, chat, courses, docs, exam, export, generation, importing,
-    questions, report, results, settings, system,
+    accreditations, admin, certifications, chat, courses, docs, exam, export, generation,
+    importing, questions, report, results, settings, system,
 )
 
 log = logging.getLogger(__name__)
@@ -130,6 +130,7 @@ app.include_router(system.router)
 app.include_router(questions.router)
 app.include_router(certifications.router)
 app.include_router(courses.router)
+app.include_router(accreditations.router)
 app.include_router(generation.router)
 app.include_router(export.router)
 app.include_router(importing.router)

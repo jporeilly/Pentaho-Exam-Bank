@@ -8,6 +8,8 @@
  * server's text is almost always better than anything invented here.
  */
 
+import type { CourseCertificate } from "./vendor/pcm/content/types";
+
 const BASE = import.meta.env.VITE_API_BASE ?? "";
 
 export class ApiError extends Error {
@@ -1123,6 +1125,15 @@ export interface Report extends ReportSummary {
   items: ReportItem[];
 }
 
+/** A course that awards a course accreditation, with its
+ *  `completionCertificate` block read from course.json as it stands now. */
+export interface AccreditingCourse {
+  slug: string;
+  title: string;
+  level: number | null;
+  certificate: CourseCertificate;
+}
+
 export const api = {
   health: () => request<Health>("/api/health"),
   stats: () => request<Record<string, unknown>>("/api/stats"),
@@ -1151,6 +1162,8 @@ export const api = {
   certifications: () => request<Certification[]>("/api/certifications"),
 
   courses: () => request<Course[]>("/api/courses"),
+  /** Courses whose course.json has a `completionCertificate` block. */
+  accreditingCourses: () => request<AccreditingCourse[]>("/api/accreditations/courses"),
   labs: (slug: string) => request<Lab[]>(`/api/courses/${encodeURIComponent(slug)}/labs`),
   sections: (slug: string, lab = "") =>
     request<CourseSections>(`/api/courses/${encodeURIComponent(slug)}/sections${query({ lab })}`),
