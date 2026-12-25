@@ -26,6 +26,8 @@ from exam_bank.core.exporter import pcm_exam_items
 from exam_bank.core.pcm_reader import load_pcm_course, summary_modules
 from exam_bank.utils.config import config
 
+from .conftest import own_course
+
 SUMMARY = """\
 # Table of contents
 
@@ -61,7 +63,7 @@ def courses(tmp_path, monkeypatch):
         (course / lab / "guide.md").write_text(f"## Section\n\n{PROSE}\n", encoding="utf-8")
         (course / lab / "manifest.json").write_text(json.dumps({"title": title}), encoding="utf-8")
     (course / "SUMMARY.md").write_text(SUMMARY, encoding="utf-8")
-    (course / "course.json").write_text(json.dumps({"title": "PDI in 2 Hours"}), encoding="utf-8")
+    (course / "course.json").write_text(json.dumps(own_course(title="PDI in 2 Hours")), encoding="utf-8")
     # Another course, not adopted: its ids are taken all the same.
     other = root / "other-course"
     other.mkdir()
@@ -190,6 +192,7 @@ def test_the_number_comes_after_the_highest_used_anywhere():
     assert cf.mint_id(Question(stem="x?", topic="IR"), course, {"ba-m3-q9"}) == "ba-m3-q10"
 
 
+@pytest.mark.default_edition
 def test_a_course_with_no_questions_takes_a_token_from_its_slug():
     new = Question(stem="x?", topic="Overview")
 

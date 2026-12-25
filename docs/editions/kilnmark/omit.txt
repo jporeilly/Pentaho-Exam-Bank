@@ -1,0 +1,8 @@
+# Pages of the default edition that the Kilnmark edition does not show.
+# One path per line, relative to the repository root, forward slashes.
+
+# Kilnmark has no product documentation server for AI Chat to search.
+docs/ai/02-pentaho-docs-connection.md
+
+# The Accreditation screen is not shown in this edition.
+docs/guides/11-accreditation.md

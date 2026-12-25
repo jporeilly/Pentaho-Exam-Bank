@@ -118,6 +118,27 @@ if ($LASTEXITCODE -ge 8) { throw "robocopy failed staging the UI (exit $LASTEXIT
 # the server cannot import exam_bank whatever directory it is given.
 Copy-Item -LiteralPath (Join-Path $desktopDir "boot.py") -Destination (Join-Path $stageDir "boot.py") -Force
 
+# The edition. An installed bank has no shell to set VITE_PCM_EDITION in,
+# so the staged back end carries the name in exam_bank\edition.txt
+# (exam_bank\edition.py reads it). The pages were built with the same
+# variable, and the two must agree, so the built page's title is checked
+# here: a Kilnmark back end around the default edition's pages would show
+# another product's name, and this refuses it now. See docs\EDITIONS.md.
+$editionId = if ($env:VITE_PCM_EDITION) { $env:VITE_PCM_EDITION } else { "pentaho" }
+$editionNames = @{ pentaho = "Pentaho Exam Bank"; kilnmark = "Kilnmark Exam Bank" }
+if (-not $editionNames.ContainsKey($editionId)) { throw "unknown edition '$editionId' in VITE_PCM_EDITION" }
+$marker = Join-Path $stagePkg "edition.txt"
+if (Test-Path -LiteralPath $marker) { Remove-Item -LiteralPath $marker -Force }
+if ($editionId -ne "pentaho") {
+    [System.IO.File]::WriteAllText($marker, $editionId, (New-Object System.Text.UTF8Encoding($false)))
+}
+$pageHtml = [System.IO.File]::ReadAllText((Join-Path $stageUi "index.html"))
+$wantTitle = "<title>" + $editionNames[$editionId] + "</title>"
+if ($pageHtml.IndexOf($wantTitle) -lt 0) {
+    throw "the built pages are not the '$editionId' edition's (no $wantTitle in frontend\dist\index.html) - build the UI as this edition first"
+}
+Ok "edition: $editionId"
+
 # The documentation the Documentation screen shows and AI Chat answers
 # from. core\docs.py reads it from PROJECT_ROOT, which inside an install is
 # the app root: the five root documents, plus the docs\ folders it serves
@@ -137,6 +158,45 @@ foreach ($folder in @("guides", "writing", "ai", "admin", "reference")) {
     if (-not (Test-Path -LiteralPath $src)) { throw "docs\$folder is missing - the guide would ship without it" }
     & robocopy $src $dst "*.md" "/NFL" "/NDL" "/NJH" "/NJS" "/NP" | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "robocopy failed staging docs\$folder (exit $LASTEXITCODE)" }
+}
+
+# An edition's own pages. docs\editions\<id> mirrors the tree above and
+# holds only the pages that differ; omit.txt there lists the pages this
+# edition does not show. The stage is FLATTENED: the edition's pages
+# replace the default ones and the editions folder itself is not shipped,
+# so an install holds one edition's documentation and no other's.
+# core\docs.py applies the same two rules to a checkout.
+$editionDocs = Join-Path $repoRoot "docs\editions\$editionId"
+if ($editionId -ne "pentaho") {
+    if (-not (Test-Path -LiteralPath $editionDocs)) { throw "docs\editions\$editionId is missing - this edition would ship another edition's guide" }
+    & robocopy $editionDocs $stageDir "*.md" "/E" "/NFL" "/NDL" "/NJH" "/NJS" "/NP" | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "robocopy failed staging docs\editions\$editionId (exit $LASTEXITCODE)" }
+    $omit = Join-Path $editionDocs "omit.txt"
+    if (Test-Path -LiteralPath $omit) {
+        foreach ($line in [System.IO.File]::ReadAllLines($omit)) {
+            $rel = $line.Trim()
+            if (-not $rel -or $rel.StartsWith("#")) { continue }
+            $gone = Join-Path $stageDir ($rel -replace "/", "\")
+            if (Test-Path -LiteralPath $gone) { Remove-Item -LiteralPath $gone -Force }
+        }
+    }
+    # Nothing a person can read in this install names a word the edition
+    # forbids. The list is the edition's own (exam_bank\edition.py); the
+    # sweep is over the staged pages, which is what ships.
+    $vendorPyForSweep = Join-Path $desktopDir "src-tauri\vendor\python\python.exe"
+    if (Test-Path -LiteralPath $vendorPyForSweep) {
+        $sweep = Join-Path $PSScriptRoot "sweep-edition-docs.py"
+        $prevEapSweep = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
+        $swept = & $vendorPyForSweep -B $sweep $stageDir $editionId 2>&1
+        $sweepCode = $LASTEXITCODE
+        $ErrorActionPreference = $prevEapSweep
+        if ($sweepCode -ne 0) {
+            $swept | ForEach-Object { Warn $_ }
+            throw "the staged documentation uses a word the '$editionId' edition forbids - fix docs\editions\$editionId"
+        }
+        Ok "documentation: the $editionId edition's pages, no forbidden word"
+    }
 }
 
 Assert-NothingPrivate "after copying"

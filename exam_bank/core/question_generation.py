@@ -5,14 +5,14 @@ import random
 import re
 from typing import List, Optional
 
+from .. import edition
+from . import generation_prompts as gp
 from . import providers
 from ..utils.config import config
 from .bank import Question
 from .source import SlideInfo
-from .generation_prompts import (
-    ANSWER_RULES, EXPLANATION_RULES, GENERATION_SYSTEM_PROMPT, WRITING_RULES, _build_question_specs,
-    build_prompt,
-)
+from .generation_prompts import _build_question_specs, build_prompt
+from .words import dashed
 from .generation_parsing import _extract_json_array, _extract_json_object, validate_key_against_notes
 from .stem_text import question_only
 from .validation import problems_with
@@ -73,13 +73,13 @@ Rewrite ONLY the answer choices and explanation to fix them. Do NOT change the s
 
 RULES:
 - Rewrite the key(s) and distractors so ALL choices are similar in length and detail.
-- The key(s) must remain factually identical to the original — same meaning, just reworded \
+- The key(s) must remain factually identical to the original{edition.current().dash}same meaning, just reworded \
 if needed for length balance.
 - Replace any distractor that duplicates a key with a different plausible wrong answer.
 - Replace "All/None of the above" with a specific, plausible wrong answer.
-{ANSWER_RULES}
-{EXPLANATION_RULES}
-{WRITING_RULES}
+{gp.ANSWER_RULES}
+{gp.EXPLANATION_RULES}
+{gp.WRITING_RULES}
 
 Return ONLY a JSON object with these keys (nothing else):
 ```json
@@ -94,7 +94,7 @@ Return ONLY a JSON object with these keys (nothing else):
         response = providers.generate(
             prompt=prompt,
             model=model,
-            system=system_prompt or GENERATION_SYSTEM_PROMPT,
+            system=system_prompt or gp.GENERATION_SYSTEM_PROMPT,
             base_url=base_url,
             timeout=float(config.generation_timeout_seconds),
         )
@@ -172,7 +172,7 @@ def generate_questions(
     response = providers.generate(
         prompt=prompt,
         model=model,
-        system=system_prompt or GENERATION_SYSTEM_PROMPT,
+        system=system_prompt or gp.GENERATION_SYSTEM_PROMPT,
         base_url=base_url,
         timeout=float(config.generation_timeout_seconds),
         num_predict=int(config.generation_max_reply_tokens),
@@ -256,10 +256,10 @@ def generate_questions(
             fix_desc = "; ".join(fixable)
             print(f"[GENERATE] Auto-fixing question {i+1}: {fix_desc}")
             if progress_callback:
-                progress_callback(0, 1, f"Q{i+1}: fixing — {fix_desc}")
+                progress_callback(0, 1, dashed(f"Q{i+1}: fixing — ") + fix_desc)
             fixed = _auto_fix_question(
                 q, fixable, model=model, base_url=base_url,
-                system_prompt=system_prompt or GENERATION_SYSTEM_PROMPT,
+                system_prompt=system_prompt or gp.GENERATION_SYSTEM_PROMPT,
             )
             if fixed:
                 q = fixed
@@ -267,7 +267,7 @@ def generate_questions(
             else:
                 print(f"[GENERATE] Auto-fix failed for question {i+1}, keeping original")
 
-        # The writing standard's mechanical half (quotes, PDI's step names,
+        # The writing standard's mechanical half (quotes, the product's names,
         # contractions), which a model told the rule still slips on.
         questions.append(tidy_question(q))
 
@@ -483,7 +483,7 @@ def generate_questions_batch(
         all_questions.extend(questions)
 
     if progress_callback:
-        done = f"Done — {len(all_questions)} questions generated"
+        done = dashed(f"Done — {len(all_questions)} questions generated")
         if empty:
             done += (
                 f"; {len(empty)} section(s) returned nothing usable: "

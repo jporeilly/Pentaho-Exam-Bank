@@ -84,7 +84,7 @@ def _open_browser_when_ready(host: str, port: int, timeout: float = 20.0) -> Non
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m exam_bank.api",
-        description="Serve the Pentaho Exam Bank API.",
+        description="Serve the Exam Bank API.",
     )
     parser.add_argument("--host", default=DEFAULT_HOST)
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)

@@ -13,6 +13,7 @@ import json
 
 import pytest
 
+from exam_bank.core.words import join_citation
 from exam_bank.core.pcm_reader import (
     is_front_matter, list_pcm_labs, load_pcm_course,
 )
@@ -98,7 +99,8 @@ class TestSplittingWhenItDoesNotFit:
             "### Components", prose("component", 400),
         ])
         sections = load_pcm_course(build(tmp_path, guide), "demo", max_chars=1200)
-        assert any("Carrier Dashboard — Components" in s.title for s in sections)
+        want = join_citation("Carrier Dashboard", "Components")
+        assert any(want in s.title for s in sections)
 
     def test_it_goes_deeper_when_a_sub_section_is_still_too_long(self, tmp_path):
         """One over-long H3 inside an over-long H2 is common: a Components

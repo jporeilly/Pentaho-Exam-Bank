@@ -25,7 +25,7 @@ from pydantic import BaseModel
 from ...core.bank import Question, ExamBankDB
 from ...core.importing import SUPPORTED, UnsupportedFile, import_any
 from ...core.validation import problems_with
-from ...core import docs_check
+from ...core import docs_check, words
 from ...core.intake import take_in
 from ...utils.config import config
 from ..deps import courses_dir_if_any, get_db, question_json
@@ -92,9 +92,10 @@ def preview_import(
     if len(raw) > MAX_UPLOAD_BYTES:
         raise HTTPException(
             413,
-            f"{file.filename} is {len(raw) // (1024 * 1024)} MB. The limit is "
-            f"{MAX_UPLOAD_BYTES // (1024 * 1024)} MB — a question file should be "
-            "far smaller than that.",
+            words.dashed(
+                f"{file.filename} is {len(raw) // (1024 * 1024)} MB. The limit is "
+                f"{MAX_UPLOAD_BYTES // (1024 * 1024)} MB — a question file should be "
+                "far smaller than that."),
         )
 
     # The readers take a path, and several of them sniff the file's content to
@@ -188,14 +189,15 @@ class DocsCheckRequest(BaseModel):
 
 @router.post("/api/import/check-docs")
 def check_against_docs(body: DocsCheckRequest) -> dict[str, Any]:
-    """Look each question up in docs.pentaho.com. Writes nothing.
+    """Look each question up in the product's documentation. Writes nothing.
 
     One result per question, in order: ``supported`` when the docs carry every
     correct answer, ``not-found`` when they do not (a prompt to look, not a
     verdict), ``error`` when the search could not be made. See core/docs_check.
     """
-    if not config.docs_mcp_enabled:
-        raise HTTPException(409, "The Pentaho docs connection is off in Settings.")
+    off = words.docs_off_reason(config.docs_mcp_enabled, config.docs_mcp_url)
+    if off:
+        raise HTTPException(409, off)
     if not body.questions:
         raise HTTPException(400, "No questions to check.")
     questions, results = [], {}

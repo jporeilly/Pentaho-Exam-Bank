@@ -30,6 +30,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { edition } from "./edition";
+
 export type Tab =
   | "courses"
   | "generate"
@@ -63,7 +65,7 @@ export interface NavGroup {
  *  than fetched here: App already asks for health and a second caller would
  *  be a second thing to keep in step. */
 export function navGroups(questions?: number): NavGroup[] {
-  return [
+  const groups: NavGroup[] = [
     {
       heading: "Content",
       items: [
@@ -71,7 +73,7 @@ export function navGroups(questions?: number): NavGroup[] {
         { id: "generate", label: "Generate", icon: Sparkles },
         { id: "import", label: "Import", icon: Upload },
         // Last: not a stage of the work but help with all of it - how the
-        // app does a thing, or what Pentaho does, while writing a question.
+        // app does a thing, or what the product does, while writing a question.
         { id: "chat", label: "AI Chat", icon: MessagesSquare },
       ],
     },
@@ -103,6 +105,11 @@ export function navGroups(questions?: number): NavGroup[] {
       ],
     },
   ];
+  // An edition without the Accreditation screen has nothing under
+  // Learners, so the heading goes with it.
+  return edition.accreditationScreen
+    ? groups
+    : groups.filter((g) => !g.items.some((i) => i.id === "accreditation"));
 }
 
 const COLLAPSED_KEY = "peb-nav-collapsed";

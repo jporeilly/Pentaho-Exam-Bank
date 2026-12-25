@@ -1,6 +1,6 @@
 """The question is the stem; how many to choose is presentation.
 
-A course's exam.json prompt holds only the question. Pentaho Content Manager
+A course's exam.json prompt holds only the question. The Content Manager
 counts the correct answers and adds its own "(Choose one)" / "(Choose two)"
 when it shows the question, and the bank's printed exam adds its own count
 too. A count written into the stem therefore reaches the learner twice -

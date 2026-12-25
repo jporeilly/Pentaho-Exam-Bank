@@ -53,8 +53,13 @@ TARGET_NAME = "pcm-seed"
 # The Content Editor's identifier under Tauri's app_data_dir, and what it
 # names its copy. A marker file proves a folder is that app's seed rather
 # than any directory that happens to be called pcm-seed.
-_EDITOR_APP_ID = "com.pentaho.content-editor"
+# The identifier is the edition's (edition.editor_app_id).
 _EDITOR_MARKER = ".seed-state.json"
+
+
+def _editor_app_id() -> str:
+    from .. import edition
+    return edition.current().editor_app_id
 
 
 def seed_dir(project_root: Path) -> Optional[Path]:
@@ -140,7 +145,30 @@ def _editor_seed_root() -> Optional[Path]:
         return Path(override).expanduser()
     appdata = os.environ.get("APPDATA", "").strip()
     if os.name == "nt" and appdata:
-        return Path(appdata) / _EDITOR_APP_ID / "pcm-seed"
+        return Path(appdata) / _editor_app_id() / "pcm-seed"
+    return None
+
+
+def editor_own_courses_dir(editor_app_id: str) -> Optional[Path]:
+    """An editor's own courses folder, when it holds at least one course.
+
+    An edition whose courses are not kept in the manager's folder has its
+    editor keep them in ``%APPDATA%\\<editor id>\\courses`` unless told
+    otherwise. ``PEB_EDITOR_COURSES_DIR`` first, for tests.
+    """
+    override = os.environ.get("PEB_EDITOR_COURSES_DIR", "").strip()
+    if override:
+        courses = Path(override).expanduser()
+    else:
+        appdata = os.environ.get("APPDATA", "").strip()
+        if os.name != "nt" or not appdata:
+            return None
+        courses = Path(appdata) / editor_app_id / "courses"
+    try:
+        if any((c / "course.json").is_file() for c in courses.iterdir() if c.is_dir()):
+            return courses
+    except OSError:
+        return None
     return None
 
 

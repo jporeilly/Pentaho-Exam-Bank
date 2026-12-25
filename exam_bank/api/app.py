@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .. import __version__
+from .. import edition
 from ..core import auto_backup, auto_export, results_schedule
 from ..core.providers import ProviderError
 from .routers import (
@@ -89,9 +90,9 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Pentaho Exam Bank",
+    title=edition.current().app_name,
     version=__version__,
-    description="Authoring API for Pentaho certification questions.",
+    description=f"Authoring API for {edition.current().product} exam questions.",
     lifespan=lifespan,
 )
 

@@ -14,6 +14,8 @@ from exam_bank.api import deps
 from exam_bank.api.app import app
 from exam_bank.core.bank import Certification, Question, ExamBankDB
 
+from .conftest import own_course
+
 
 @pytest.fixture
 def db_path(tmp_path):
@@ -222,7 +224,7 @@ class TestCourses:
         course = root / "demo-course"
         (course / "01-first-lab").mkdir(parents=True)
         (course / "course.json").write_text(
-            json.dumps({"title": "Demo Course"}), encoding="utf-8")
+            json.dumps(own_course(title="Demo Course")), encoding="utf-8")
         (course / "01-first-lab" / "guide.md").write_text(
             "## Opening\n\n" + ("Plenty of prose about the topic. " * 6),
             encoding="utf-8")

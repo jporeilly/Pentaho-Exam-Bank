@@ -1,10 +1,13 @@
-"""Checking imported questions against docs.pentaho.com.
+"""Checking imported questions against the product's documentation.
 
 A file of questions from somewhere else - a partner's spreadsheet, an old
 export - arrives with answers nobody here has checked. Before it is imported,
-each question can be looked up in Pentaho's documentation through the same
-GitBook MCP connection AI Chat uses (Settings > Pentaho documentation), and
-the preview says, question by question, whether the docs back its answer.
+each question can be looked up in the product's documentation through the
+same GitBook MCP connection AI Chat uses (Settings, under the edition's
+``docs_name``), and the preview says, question by question, whether the docs
+back its answer. Which documentation is the edition's (``docs_url``); an
+edition whose product has no documentation server has nothing to check
+against, and says so rather than search another product's.
 
 How a question is checked: the docs are searched with the question and its
 correct answer; then, for EACH correct answer, the share of its meaningful
@@ -31,6 +34,7 @@ from ..utils.config import config
 from . import mcp_client
 from .bank import Question
 from .docs import STOP_WORDS, tokens
+from .words import docs_off_reason
 
 #: Searches at once. GitBook answers in under a second; four keeps a file of
 #: fifty questions to a few seconds without leaning on someone else's server.
@@ -50,6 +54,12 @@ def check(question: Question, url: str = "", threshold: float | None = None,
     ``status`` is ``supported``, ``not-found`` or ``error``.
     """
     url = url or config.docs_mcp_url
+    # No address and no server of the edition's own: nothing is searched,
+    # and never another product's site. (The switch in Settings is the
+    # caller's to honour; here only "is there anywhere to look" is asked.)
+    nowhere = docs_off_reason(True, url)
+    if nowhere:
+        return {"status": "error", "detail": nowhere, "answers": [], "sources": []}
     threshold = config.validation_threshold if threshold is None else threshold
     answers = [a for a in question.correct_answers if (a or "").strip()]
     if not answers:

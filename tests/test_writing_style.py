@@ -6,6 +6,7 @@ curly quotes and contractions. tidy() may only make changes that cannot alter
 what a sentence says; everything else is a note for the author.
 """
 
+import pytest
 from exam_bank.core.bank import Question
 from exam_bank.core.pdi_names import JOB_ENTRIES, STEPS
 from exam_bank.core.writing_style import style_notes, text_notes, tidy, tidy_question
@@ -22,6 +23,7 @@ def test_the_names_are_pdis_own_sentence_case():
     assert "Stream Lookup" not in STEPS
 
 
+@pytest.mark.default_edition
 def test_a_title_case_step_name_takes_pdis_spelling():
     assert tidy("Add a Stream Lookup step.") == "Add a Stream lookup step."
     assert tidy("Two Stream Lookups in a row.") == "Two Stream lookups in a row."
@@ -38,6 +40,7 @@ def test_a_step_name_written_as_an_idea_or_in_capitals_is_left_alone():
 # --- Quotes ---------------------------------------------------------------------
 
 
+@pytest.mark.default_edition
 def test_quotes_come_off_a_step_name():
     assert tidy("The 'Calculator' step runs next.") == "The Calculator step runs next."
     assert tidy("A 'Stream Lookup' step joins them.") == "A Stream lookup step joins them."
@@ -99,6 +102,7 @@ def test_runs_of_spaces_close_up_but_paragraphs_survive():
 # --- tidy_question --------------------------------------------------------------------
 
 
+@pytest.mark.default_edition
 def test_every_copy_of_an_answer_is_tidied_alike():
     q = Question(id="q", stem="Which step joins them?", question_type="single",
                  key="A 'Stream Lookup' step", distractors=["A 'Merge Join' step", "A Dummy step"],
@@ -184,6 +188,7 @@ def test_code_shared_by_right_and_wrong_answers_stays():
 # --- A flow of steps (1.15.0) ---------------------------------------------------------
 
 
+@pytest.mark.default_edition
 def test_a_typed_flow_gets_real_arrows_and_pdis_names():
     assert tidy("Table Input -> Filter Rows -> Table Output") == "Table input \u2192 Filter rows \u2192 Table output"
 
@@ -199,12 +204,14 @@ def test_the_printed_paper_draws_the_arrow_it_cannot_print():
     assert _latin1_safe("Table input \u2192 Filter rows") == "Table input -> Filter rows"
 
 
+@pytest.mark.default_edition
 def test_the_flow_rule_is_in_the_explanation_rules():
     from exam_bank.core.generation_prompts import EXPLANATION_RULES
 
     assert "Table input \u2192 Filter rows \u2192 Table output" in EXPLANATION_RULES
 
 
+@pytest.mark.default_edition
 def test_a_flow_that_names_no_step_is_noted():
     # From the trial: "Preview" is a feature, "Input step" no step's name.
     from exam_bank.core.writing_style import flow_notes
@@ -232,6 +239,7 @@ def test_style_notes_include_the_flow():
 SQL = "```sql\nSELECT 'Stream Lookup'  FROM t\nWHERE note = 'can''t' -> x\n```"
 
 
+@pytest.mark.default_edition
 def test_a_code_block_is_kept_exactly_as_written():
     text = "The **filter** can't see it:\n\n" + SQL + "\n\nThe 'Stream Lookup' step doesn't run."
     out = tidy(text)

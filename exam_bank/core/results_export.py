@@ -23,10 +23,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
+from .. import edition as _edition
 from . import item_analysis as ia
 from . import results_workbook as rw
 
-KIND = "pentaho-exam-bank-results"
+KIND = _edition.current().results_kind
 SUFFIXES = {".db", ".sqlite", ".sqlite3"}
 DEFAULT_NAME = "exam_results.db"
 

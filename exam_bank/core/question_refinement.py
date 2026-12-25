@@ -21,20 +21,12 @@ import re
 import string
 from typing import List, Optional
 
+from .. import edition
+from . import generation_prompts as gp
 from . import providers
 from .bank import Question
-from .generation_prompts import (
-    ANSWER_RULES,
-    EXPLANATION_REWRITE_RULES,
-    EXPLANATION_RULES,
-    GENERATION_SYSTEM_PROMPT,
-    PROOFREAD_RULES,
-    REWRITE_CHECK_RULES,
-    REWRITE_SYSTEM_PROMPT,
-    SCENARIO_AND_STEM_RULES,
-    WRITING_RULES,
-)
 from .rewrite_checks import keep_capitals
+from .words import dashed
 from .writing_style import tidy, tidy_question
 
 # The rewrite's default ask. The bulk rewrite sends the same one, so a
@@ -95,22 +87,22 @@ Apply these rules in this order. Every one of them is checked before the
 question can be approved.
 
 1. What to keep, and what to fix:
-{PROOFREAD_RULES}
+{gp.PROOFREAD_RULES}
 
 2. The scenario and the question do different jobs - keep them apart. If the
 current scenario asks a question, or the current stem opens with statements,
 move the statements into the scenario and leave only the question in the stem:
-{SCENARIO_AND_STEM_RULES}
+{gp.SCENARIO_AND_STEM_RULES}
 
 3. The answers:
-{ANSWER_RULES}
+{gp.ANSWER_RULES}
 
 4. The explanation:
-{EXPLANATION_RULES}
-{EXPLANATION_REWRITE_RULES if (question.explanation or "").strip() else ""}
+{gp.EXPLANATION_RULES}
+{gp.EXPLANATION_REWRITE_RULES if (question.explanation or "").strip() else ""}
 
 5. The writing standard - quotes, names and punctuation, in every field:
-{WRITING_RULES}
+{gp.WRITING_RULES}
 
 Return ONLY a JSON object with these keys:
 ```json
@@ -127,7 +119,7 @@ Return ONLY a JSON object with these keys:
     response = providers.generate(
         prompt=prompt,
         model=model,
-        system=system_prompt or REWRITE_SYSTEM_PROMPT,
+        system=system_prompt or gp.REWRITE_SYSTEM_PROMPT,
         base_url=base_url,
         timeout=120.0,
     )
@@ -241,7 +233,7 @@ If the question has no errors, return: []
                 pass
 
     if not isinstance(parsed, list):
-        return [{"field": "general", "issue": "QA check failed — could not parse AI response", "severity": "warning"}]
+        return [{"field": "general", "issue": dashed("QA check failed — could not parse AI response"), "severity": "warning"}]
 
     issues = []
     for item in parsed:
@@ -273,7 +265,7 @@ def _grounding_block(source_text: str) -> str:
                 f"{source_text.strip()}\n\n"
                 "Use only facts this material states, or that follow directly from it.")
     return ("No course material is available for this question. Use only facts about "
-            "Pentaho that you are certain of; say less rather than guess.")
+            f"{edition.current().product} that you are certain of; say less rather than guess.")
 
 
 def generate_explanation(
@@ -305,18 +297,18 @@ Options:
 {chr(10).join(lines)}
 
 Rules:
-{EXPLANATION_RULES}
+{gp.EXPLANATION_RULES}
 - Correct spelling and grammar, and sentences that read smoothly.
 - Do not mention a course, a workshop, a lab or "the material": state the facts.
-{WRITING_RULES}
+{gp.WRITING_RULES}
 
 Return only the explanation text, with a blank line between paragraphs."""
     try:
         response = providers.generate(
             prompt=prompt,
             model=model,
-            system=("You write explanations for Pentaho certification exam questions: "
-                    "accurate, concise, and about the correct answer only."),
+            system=(f"You write explanations for {edition.current().product} certification "
+                    "exam questions: accurate, concise, and about the correct answer only."),
             base_url=base_url,
             timeout=90.0,
         )
@@ -366,9 +358,9 @@ def check_rewrite(
     1.17.0). Without one it checks the question as it stands (1.18.0): the
     gate a hand-edited question passes before it is approved, the same rules
     less "nothing lost or added", which needs something to compare with."""
-    rules = REWRITE_CHECK_RULES
+    rules = gp.REWRITE_CHECK_RULES
     if original is None:
-        rules = _drop_rule(REWRITE_CHECK_RULES, "The rewrite lost")
+        rules = _drop_rule(rules, "The rewrite lost")
         what = "a certification exam question before it is approved"
         body = f"QUESTION (to check):\n{_question_block(proposed)}\n\nCheck the QUESTION:"
         compare = ""
@@ -411,8 +403,8 @@ Empty lists and strings when there is nothing."""
         reply = providers.generate(
             prompt=prompt,
             model=model,
-            system=("You are a meticulous technical editor and Pentaho subject matter expert. "
-                    "Return ONLY valid JSON."),
+            system=("You are a meticulous technical editor and "
+                    f"{edition.current().product} subject matter expert. Return ONLY valid JSON."),
             base_url=base_url,
             timeout=120.0,
         )

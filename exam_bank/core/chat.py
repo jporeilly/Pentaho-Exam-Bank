@@ -1,11 +1,14 @@
 """AI Chat: a conversation grounded in two sets of documentation.
 
 **Two sources, cited apart.** The app's own documentation says how the Exam
-Bank works; the Pentaho product documentation at docs.pentaho.com says how
-the products work, which is what an author needs when writing or checking a
+Bank works; the product's documentation (the edition's ``docs_host``) says how
+the product works, which is what an author needs when writing or checking a
 question. Each retrieved section is numbered — ``A1``, ``A2`` for this app,
-``P1``, ``P2`` for Pentaho — and the model is told to cite by number, so every
-claim in an answer can be traced to the page it came from and opened.
+``P1``, ``P2`` for the product — and the model is told to cite by number, so
+every claim in an answer can be traced to the page it came from and opened.
+
+An edition whose product has no documentation server has one source, and its
+system prompt says so: the model is never told of a second it will not get.
 
 **Retrieval decides, as it did for the old docs pane.** If neither source
 finds anything, the router says so and never calls the model: asked with
@@ -22,32 +25,68 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from .. import edition
 from .docs import DocSection, query_terms
 from .mcp_client import SearchResult
 
-SYSTEM = (
-    "You are the assistant inside the Pentaho Exam Bank, a desktop app in which "
-    "authors write, review and publish the certification exam questions for "
-    "Pentaho's courses. You answer two kinds of question: how to use the Exam "
-    "Bank, and how Pentaho's products work, which authors need when they write "
-    "or check a question.\n\n"
-    "Answer only from the sources given with the question. Exam Bank "
-    "documentation is numbered [A1], [A2] and so on; Pentaho product "
-    "documentation from docs.pentaho.com is numbered [P1], [P2] and so on. Cite "
-    "the sources you use by their number in square brackets, after the sentence "
-    "each one supports. If the sources do not answer the question, say so "
-    "plainly and do not fill the gap from general knowledge: the person asking "
-    "will act on the answer, and an exam question written on a guess teaches "
-    "the guess. Where the Pentaho sources describe different product versions, "
-    "say which version a fact applies to. Be concise, use a short list for "
-    "steps, and when the question is about the Exam Bank, name the screen or "
-    "button involved."
-)
+
+def system_prompt(product_host: str = "") -> str:
+    """What the assistant is told it is, in this edition's words.
+
+    ``product_host`` is the documentation site being searched for this
+    question, when the edition names none of its own (an address typed
+    into Settings). With no site at all the prompt speaks of one source.
+    """
+    ed = edition.current()
+    host = ed.docs_host or product_host
+    opening = (
+        f"You are the assistant inside the {ed.app_name}, a desktop app in which "
+        "authors write, review and publish the certification exam questions for "
+        f"{ed.product}'s courses. "
+    )
+    closing = (
+        "Cite "
+        "the sources you use by their number in square brackets, after the sentence "
+        "each one supports. If the sources do not answer the question, say so "
+        "plainly and do not fill the gap from general knowledge: the person asking "
+        "will act on the answer, and an exam question written on a guess teaches "
+        "the guess. "
+    )
+    manner = (
+        "Be concise, use a short list for "
+        "steps, and when the question is about the Exam Bank, name the screen or "
+        "button involved."
+    )
+    if not host:
+        return (
+            opening + "You answer one kind of question: how to use the Exam Bank.\n\n"
+            "Answer only from the sources given with the question. Exam Bank "
+            "documentation is numbered [A1], [A2] and so on. " + closing + manner
+        )
+    return (
+        opening + "You answer two kinds of question: how to use the Exam "
+        f"Bank, and {ed.prompt_how_product_works}, which authors need when they write "
+        "or check a question.\n\n"
+        "Answer only from the sources given with the question. Exam Bank "
+        f"documentation is numbered [A1], [A2] and so on; {ed.product} product "
+        f"documentation from {host} is numbered [P1], [P2] and so on. " + closing
+        + f"Where the {ed.product} sources describe different product versions, "
+        "say which version a fact applies to. " + manner
+    )
+
+
+def __getattr__(name: str) -> str:
+    """``SYSTEM``: the system prompt, for the edition this process is."""
+    if name == "SYSTEM":
+        return system_prompt()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 #: How much of each source the model is shown. The app's sections go in whole
-#: up to a budget (they are short and written for this); Pentaho hits are cut,
-#: because a docs.pentaho.com page runs to thousands of characters and ten of
-#: them would crowd out the question on a small local model.
+#: up to a budget (they are short and written for this); the product's hits are
+#: cut, because a documentation page runs to thousands of characters and ten of
+#: them would crowd out the question on a small local model. (The names say
+#: PENTAHO because the pages' contract does: see ``Source.kind``.)
 APP_BUDGET = 5000
 APP_SECTIONS = 8
 PENTAHO_HITS = 5
@@ -68,13 +107,13 @@ SHORT_QUESTION_TERMS = 3
 @dataclass(frozen=True)
 class Source:
     id: str          # "A1" / "P1": what the model cites
-    kind: str        # "app" | "pentaho"
+    kind: str        # "app" | "pentaho" (the product's docs, in every edition)
     title: str       # the page
-    heading: str     # the section within it; "" for a Pentaho page
+    heading: str     # the section within it; "" for a product page
     text: str        # what the model is shown
     slug: str = ""   # app pages: where Documentation opens
     anchor: str = ""
-    url: str = ""    # Pentaho pages: where the browser opens
+    url: str = ""    # product pages: where the browser opens
 
     @property
     def snippet(self) -> str:
@@ -133,10 +172,11 @@ def pentaho_sources(hits: list[SearchResult]) -> list[Source]:
 
 
 def _source_block(s: Source) -> str:
+    ed = edition.current()
     if s.kind == "app":
         where = f"{s.title} › {s.heading}" if s.heading else s.title
-        return f"[{s.id}] Exam Bank documentation — {where}\n{s.text}"
-    return f"[{s.id}] Pentaho documentation — {s.title} ({s.url})\n{s.text}"
+        return f"[{s.id}] Exam Bank documentation{ed.dash}{where}\n{s.text}"
+    return f"[{s.id}] {ed.docs_name}{ed.dash}{s.title} ({s.url})\n{s.text}"
 
 
 def build_messages(

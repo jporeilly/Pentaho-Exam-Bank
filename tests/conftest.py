@@ -5,9 +5,49 @@ from pathlib import Path
 
 import pytest
 
+from exam_bank import edition
 from exam_bank.core.bank import (
     Question, Certification, ExamBankDB, STATUSES, STATUS_TRANSITIONS,
 )
+
+
+# The suite runs twice: as the default edition, and again with
+# VITE_PCM_EDITION=kilnmark. Most tests hold in both. One that asserts the
+# default edition's own words, or whose fixture is written in its product's
+# terms (which another edition's gate is right to hold), carries
+# `@pytest.mark.default_edition` and is skipped in the other run. What the
+# other editions say and check is tested in tests/test_edition_words.py,
+# which switches the edition for itself and so runs in both.
+
+def own_course(**fields) -> dict:
+    """A course.json for a course of the edition this run is.
+
+    A bank lists only its own edition's courses (``edition.owns_course``),
+    and a course with no key is the default edition's. So a fixture that
+    only needs "a course the bank can see" writes this: nothing added in the
+    default run, the edition's key in any other.
+    """
+    running = edition.current().id
+    return fields if running == edition.DEFAULT_ID else {**fields, edition.COURSE_KEY: running}
+
+
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers",
+        "default_edition: asserts the default edition's words or uses a fixture in its "
+        "product's terms; skipped in a run as another edition")
+
+
+def pytest_collection_modifyitems(config, items):
+    running = edition.current().id
+    if running == edition.DEFAULT_ID:
+        return
+    skip = pytest.mark.skip(
+        reason=f"the default edition's words; this run is the {running} edition "
+               "(see tests/test_edition_words.py)")
+    for item in items:
+        if item.get_closest_marker("default_edition"):
+            item.add_marker(skip)
 
 
 @pytest.fixture

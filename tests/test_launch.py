@@ -15,6 +15,8 @@ from exam_bank.api.app import app
 from exam_bank.core.bank import ExamBankDB
 from exam_bank.utils.config import config
 
+from .conftest import own_course
+
 
 @pytest.fixture
 def courses(tmp_path, monkeypatch):
@@ -22,7 +24,7 @@ def courses(tmp_path, monkeypatch):
     for slug, title in (("pdi-2hr-lab", "PDI in 2 Hours"), ("developer-di-practitioner", "DI")):
         (root / slug).mkdir(parents=True)
         (root / slug / "course.json").write_text(
-            json.dumps({"title": title}), encoding="utf-8")
+            json.dumps(own_course(title=title)), encoding="utf-8")
     monkeypatch.setattr(config, "pcm_courses_dir", str(root))
     return root
 
@@ -121,6 +123,7 @@ class TestTheRepoHandover:
         monkeypatch.setenv("PCM_REPO", str(courses.parent) + "\\")
         assert launch.repo_disagreement() is None
 
+    @pytest.mark.default_edition
     def test_a_real_disagreement_names_both_and_says_which_is_used(
         self, courses, clean_env, monkeypatch, tmp_path
     ):

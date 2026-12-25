@@ -51,15 +51,24 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
 
+from .. import edition as _edition
+from . import words
+
 GIT_TIMEOUT_SECS = 180
 
 #: Git on PATH first, then the MinGit the Content Editor and the Content
 #: Manager each ship. A bare "git" is only right on a machine that happens to
 #: have one; an install must be able to say it has none.
-_BUNDLED_GIT = (
-    Path(r"C:\Program Files\Pentaho Content Editor\mingit\cmd\git.exe"),
-    Path(r"C:\Program Files\Pentaho Content Manager\mingit\cmd\git.exe"),
-)
+#: The install folders are the edition's (edition.git_install_dirs), and a
+#: per-user install of either tool is looked in as well.
+def _bundled_git() -> tuple:
+    found = []
+    local = os.environ.get("LOCALAPPDATA", "").strip()
+    for folder in _edition.current().git_install_dirs:
+        found.append(Path(folder) / "mingit" / "cmd" / "git.exe")
+        if local:
+            found.append(Path(local) / "Programs" / Path(folder).name / "mingit" / "cmd" / "git.exe")
+    return tuple(found)
 
 _VERSION = re.compile(r'("version"\s*:\s*")(\d+)\.(\d+)\.(\d+)(")')
 _SECRET = re.compile(
@@ -102,7 +111,7 @@ def find_git() -> Optional[str]:
     found = shutil.which("git")
     if found:
         return found
-    for candidate in _BUNDLED_GIT:
+    for candidate in _bundled_git():
         if candidate.is_file():
             return str(candidate)
     return None
@@ -197,6 +206,14 @@ def _secrets(text: str) -> set[tuple[str, str]]:
 def preflight(courses_dir: Path, slug: str, *, repo_url: str, repo_ref: str,
               git: Optional[str] = None) -> Preflight:
     """Everything a push needs, checked before the exam is written."""
+    if not (repo_url or "").strip():
+        # An edition with no course repository yet. Said before anything
+        # is looked for, and never a fall back to another edition's.
+        raise DistributionRefused(
+            f"There is no course repository to push to yet "
+            f"({_edition.current().courses_repo_name} is not set up). The exam is "
+            "written to the course's own exam file."
+        )
     git = git or find_git()
     if not git:
         raise DistributionRefused(
@@ -258,9 +275,10 @@ def _changelog_line(title: str, summary: dict[str, Any], old: str, new: str) -> 
             parts.append(f"{word}: {', '.join(ids)}")
     detail = "; ".join(parts) if parts else "no question changed"
     n = summary.get("afterCount", 0)
-    return (f"- **{title} exam published from the Exam Bank.** "
-            f"{n} question{'' if n == 1 else 's'} — {detail}. "
-            f"Course version {old} → {new}.")
+    return words.dashed(
+        f"- **{title} exam published from the Exam Bank.** "
+        f"{n} question{'' if n == 1 else 's'} — {detail}. "
+        f"Course version {old} → {new}.")
 
 
 def _add_changelog_line(path: Path, line: str) -> None:

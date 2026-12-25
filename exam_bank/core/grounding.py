@@ -7,8 +7,10 @@ and its module by its topic, so the same text can be found again:
 1. the lab the citation names. Citations come in several shapes - the lab's
    title (``One Pipeline, Many Files``), a label and the title (``Lab 1 — Your
    First Win``), or the course, module and page an adopted question carries
-   (``Pentaho BI Developer - CT Practitioner: Community Data Access — Creating
-   a CDA (Parameters)``) - so each part is tried as a lab title;
+   (``BI Developer - CT Practitioner: Community Data Access — Creating a CDA
+   (Parameters)``) - so each part is tried as a lab title. The dash between
+   the parts is the edition's (``core/words.py``), which is also what joins
+   them, so a citation is always taken apart the way it was put together;
 2. else every lab the course's contents file under the question's module;
 3. else nothing, and the caller says the answer was not grounded.
 
@@ -24,6 +26,7 @@ from dataclasses import dataclass
 from .bank import Certification, Question
 from .course_filing import course_map, course_slug
 from .pcm_reader import load_pcm_course
+from .words import citation_without_course, split_citation
 
 #: About three thousand words: enough for a lab, small enough for any model.
 MAX_CHARS = 12_000
@@ -39,10 +42,8 @@ class Grounding:
 
 def _citation_parts(citation: str) -> list[str]:
     """The pieces of a citation that might be a lab's title, most specific first."""
-    c = (citation or "").strip()
-    if ": " in c:                                   # "Course title: Module — Page"
-        c = c.split(": ", 1)[1]
-    parts = [p.strip() for p in c.split(" — ") if p.strip()]
+    # "Course title: Module — Page", in this edition's separators.
+    parts = split_citation(citation_without_course(citation))
     out = []
     for p in reversed(parts):
         out.append(p)

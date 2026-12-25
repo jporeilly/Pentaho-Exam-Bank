@@ -38,6 +38,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from .. import edition as _edition
 from ..utils.config import PROJECT_ROOT
 
 #: The root documents: file, title in the navigation, section. The titles are
@@ -171,18 +172,59 @@ def _read(path: Path) -> str | None:
         return None
 
 
+def _edition_pages(base: Path) -> tuple[Path | None, frozenset[str]]:
+    """This edition's own pages: the folder they are in, and the pages it
+    leaves out.
+
+    ``docs/editions/<id>/`` mirrors the served tree and holds only the
+    pages that differ; ``omit.txt`` there names, one repo-relative path a
+    line, the pages this edition does not show. The default edition has no
+    such folder. Neither has an INSTALL of any edition: the staging lays an
+    edition's pages over the default ones and ships one flat tree
+    (desktop/scripts/stage-app.ps1), so there the answer is "nothing to
+    overlay" and the pages on disk are already the right ones.
+    """
+    ed = _edition.current()
+    if ed.id == _edition.DEFAULT_ID:
+        return None, frozenset()
+    folder = base / "docs" / "editions" / ed.id
+    if not folder.is_dir():
+        return None, frozenset()
+    omitted: set[str] = set()
+    listing = _read(folder / "omit.txt")
+    for line in (listing or "").splitlines():
+        line = line.strip().replace("\\", "/")
+        if line and not line.startswith("#"):
+            omitted.add(line)
+    return folder, frozenset(omitted)
+
+
 def list_pages(root: Path | None = None) -> list[Page]:
     """Every page that is present, in the order the screen lists them.
 
     A missing file is skipped rather than raising: the app is usable without
     its CHANGELOG, and the alternative is a Documentation screen that fails
     whole because one file was not shipped.
+
+    An edition's own copy of a page is read in place of the default one,
+    and a page the edition leaves out is not listed (``_edition_pages``).
     """
     base = root or PROJECT_ROOT
     pages: list[Page] = []
+    own, omitted = _edition_pages(base)
+
+    def source(rel: str) -> Path | None:
+        """The file to read for this repo-relative page, or None when the
+        edition leaves the page out."""
+        if rel in omitted:
+            return None
+        if own is not None and (own / rel).is_file():
+            return own / rel
+        return base / rel
 
     def root_doc(filename: str, title: str, section: str) -> None:
-        text = _read(base / filename)
+        path = source(filename)
+        text = _read(path) if path is not None else None
         if text is None:
             return
         _, body = _strip_title(text)
@@ -196,12 +238,17 @@ def list_pages(root: Path | None = None) -> list[Page]:
         directory = base / "docs" / folder
         if not directory.is_dir():
             continue
-        for path in sorted(directory.glob("*.md")):
-            text = _read(path)
+        names = {path.name for path in directory.glob("*.md")}
+        if own is not None and (own / "docs" / folder).is_dir():
+            # A page only this edition has.
+            names |= {path.name for path in (own / "docs" / folder).glob("*.md")}
+        for name in sorted(names):
+            rel = f"docs/{folder}/{name}"
+            path = source(rel)
+            text = _read(path) if path is not None else None
             if text is None:
                 continue
             title, body = _strip_title(text)
-            rel = f"docs/{folder}/{path.name}"
             pages.append(Page(rel[:-3], rel, title or _fallback_title(path), section, body))
 
     for filename, title, section in ROOT_DOCS:

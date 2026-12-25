@@ -781,7 +781,7 @@ button.cite:hover:not(:disabled) { background: var(--bg-hover); filter: none; }
   .turn.user { max-width: 90%; }
 }
 
-/* ── Settings: the Pentaho docs connection ─────────────────────────── */
+/* ── Settings: the product docs connection ─────────────────────────── */
 .mcp-status {
   margin-top: 8px; padding: 10px 12px;
   background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius);

@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 
 from ...core.bank import DIFFICULTIES, ExamBankDB
 from ...core.exam_builder import Selection, generate_exam_pdf, get_available_topics, plan_exam
+from ...core.words import dashed
 from ..deps import get_db
 from ..tempfiles import cleanup, temp_path
 
@@ -152,9 +153,9 @@ def plan_paper(body: ExamRequest, db: ExamBankDB = Depends(get_db)) -> dict[str,
     if not plan.questions:
         raise HTTPException(
             409,
-            "No questions match that selection, so there is no paper to build. "
-            "Check the statuses — questions adopted from a course are drafts "
-            "until they are reviewed.",
+            dashed("No questions match that selection, so there is no paper to build. "
+                   "Check the statuses — questions adopted from a course are drafts "
+                   "until they are reviewed."),
         )
     return _plan_json(plan)
 

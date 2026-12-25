@@ -1,13 +1,20 @@
-"""AI Chat, and the Pentaho docs connection it depends on.
+"""AI Chat, and the product docs connection it depends on.
 
 ``POST /api/chat`` answers one turn of a conversation from two sources: this
-app's documentation and docs.pentaho.com (through GitBook's MCP server). The
-grounding rules are in ``core/chat.py``; this is the I/O around them.
+app's documentation and the product's (the edition's ``docs_host``, through
+GitBook's MCP server). The grounding rules are in ``core/chat.py``; this is
+the I/O around them.
+
+An edition whose product has no documentation server has only the first:
+the product search is off and says so (``core/words.docs_off_reason``), and
+is never pointed at another product's site. The field ``pentahoDocs`` and the
+source kind ``"pentaho"`` are the pages' names for "the product's docs" in
+every edition.
 
 ``GET /api/docs-mcp/status`` is what Settings shows: whether the docs server is
 answering, who it is and which tools it offers.
 
-``POST /api/open-url`` opens a web page in the system browser: a Pentaho docs
+``POST /api/open-url`` opens a web page in the system browser: a product docs
 source under an answer, or a link in the documentation (GitHub, ollama.com).
 The page is served into a webview that has no Tauri APIs and no new-window
 handler, where a link with ``target="_blank"`` goes nowhere, so the backend
@@ -29,9 +36,11 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from ... import edition
 from ...core import chat as chat_core
 from ...core import docs as docs_core
 from ...core import mcp_client
+from ...core import words
 from ...core.providers import ProviderError, active_provider, chat, chat_stream, model_for
 from ...utils.config import config
 
@@ -54,7 +63,9 @@ class ChatRequest(BaseModel):
 
 
 def _docs_host() -> str:
-    return (urlparse(config.docs_mcp_url).hostname or "docs.pentaho.com").lower()
+    """The site the product's docs are searched at: the address in Settings,
+    else the edition's own. "" when the product has none."""
+    return (urlparse(config.docs_mcp_url).hostname or edition.current().docs_host).lower()
 
 
 def _gather(body: ChatRequest):
@@ -85,8 +96,9 @@ def _gather(body: ChatRequest):
         grounding["app"]["found"] = len(found)
 
     if body.pentahoDocs:
-        if not config.docs_mcp_enabled:
-            grounding["pentaho"]["reason"] = "The Pentaho docs connection is off in Settings."
+        off = words.docs_off_reason(config.docs_mcp_enabled, config.docs_mcp_url)
+        if off:
+            grounding["pentaho"]["reason"] = off
         else:
             grounding["pentaho"]["searched"] = True
             started = time.monotonic()
@@ -105,9 +117,12 @@ def _gather(body: ChatRequest):
 
 
 def _ask(earlier, question, sources) -> dict[str, Any]:
+    # The site is named to the model only when this question has a source
+    # from it: an edition with no docs server is told of one source.
+    product = _docs_host() if any(s.kind == "pentaho" for s in sources) else ""
     return dict(
         messages=chat_core.build_messages(earlier, question, sources),
-        system=chat_core.SYSTEM,
+        system=chat_core.system_prompt(product),
         base_url=config.ollama_url,
         timeout=float(config.generation_timeout_seconds or 600),
         num_ctx=int(getattr(config, "ollama_num_ctx", 0) or 0),
@@ -206,7 +221,9 @@ def _not_covered(body: ChatRequest, grounding: dict[str, Any], host: str) -> str
         if body.appDocs:
             why = "Nothing in this app's documentation covers that, and " + why
     elif pentaho.get("reason"):
-        why = f"The {host} connection is off in Settings."
+        # With no site to name, the reason is the whole of it: the product
+        # has no documentation server.
+        why = f"The {host} connection is off in Settings." if host else pentaho["reason"]
         if body.appDocs:
             why = "Nothing in this app's documentation covers that. " + why
     elif body.appDocs:
@@ -222,6 +239,11 @@ def docs_mcp_status(url: str = "") -> dict[str, Any]:
     saved; without it, the saved one is tested."""
     target = (url or config.docs_mcp_url).strip()
     base = {"enabled": config.docs_mcp_enabled, "url": target}
+    if not target and not edition.current().docs_url:
+        # Nothing to test, and nothing is guessed: said plainly, not as a
+        # failed connection to an empty address.
+        return {**base, "ok": False, "server": "", "version": "", "tools": [],
+                "ms": None, "searchTool": False, "error": words.no_docs_server()}
     try:
         info = mcp_client.probe(target)
     except mcp_client.McpError as e:

@@ -38,6 +38,7 @@ def no_registry(monkeypatch):
     monkeypatch.setattr(config._seed, "editor_courses_dir", lambda: None)
 
 
+@pytest.mark.default_edition
 def test_the_environment_wins(monkeypatch, courses):
     monkeypatch.setenv("PCM_REPO", str(courses))
 
@@ -58,12 +59,14 @@ def test_an_environment_value_pointing_nowhere_is_ignored(monkeypatch, tmp_path)
     assert config._default_pcm_courses_dir() == ""
 
 
+@pytest.mark.default_edition
 def test_an_installer_hint_is_used(monkeypatch, courses):
     monkeypatch.setattr(config, "_installer_hint", lambda: courses)
 
     assert config._default_pcm_courses_dir() == str(courses / "courses")
 
 
+@pytest.mark.default_edition
 def test_the_environment_beats_the_hint(monkeypatch, tmp_path, courses):
     other = tmp_path / "Elsewhere"
     (other / "courses" / "c").mkdir(parents=True)
@@ -105,6 +108,7 @@ def test_the_hint_reader_ignores_a_path_without_courses(monkeypatch, tmp_path):
     assert config._installer_hint() is None
 
 
+@pytest.mark.default_edition
 def test_an_empty_saved_value_does_not_pin_the_app_to_unconfigured(
     tmp_path, monkeypatch, courses
 ):

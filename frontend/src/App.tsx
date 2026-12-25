@@ -7,6 +7,7 @@ import { CoursesPane } from "./CoursesPane";
 import { AdminPane } from "./AdminPane";
 import { ChatPane } from "./ChatPane";
 import { DocsPane, type DocTarget } from "./DocsPane";
+import { ACCREDITATION_SCREEN, edition } from "./edition";
 import { ExamPane } from "./ExamPane";
 import { GeneratePane } from "./GeneratePane";
 import { ImportPane } from "./ImportPane";
@@ -60,8 +61,8 @@ export function App() {
     <div className="app">
       <header className="bar">
         <span className="brand">
-          <span className="tile" aria-hidden="true">
-            P
+          <span className="tile" aria-hidden="true" style={{ background: edition.tileColour }}>
+            {edition.appName[0]}
           </span>
           Exam Bank
         </span>
@@ -140,7 +141,7 @@ export function App() {
         {tab === "bank" && <BankPane openCourse={openCourse} onChanged={loadHealth} />}
         {tab === "report" && <ReportPane openCourse={openCourse} />}
         {tab === "results" && <ResultsPane />}
-        {tab === "accreditation" && <AccreditationPane />}
+        {ACCREDITATION_SCREEN && tab === "accreditation" && <AccreditationPane />}
         {tab === "import" && <ImportPane onImported={loadHealth} />}
         {tab === "exam" && <ExamPane />}
         {tab === "publish" && <PublishPane openCourse={openCourse} />}

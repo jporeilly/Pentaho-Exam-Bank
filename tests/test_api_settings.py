@@ -205,6 +205,7 @@ def test_nothing_is_reported_as_overridden_when_the_environment_is_clean(
 # --- the Pentaho docs connection -------------------------------------------------
 
 
+@pytest.mark.default_edition
 def test_the_docs_connection_is_on_by_default_and_shown():
     from exam_bank.utils.config import AppConfig
 
@@ -222,6 +223,7 @@ def test_the_docs_connection_can_be_turned_off_and_readdressed(client):
     assert body["docs_mcp_url"] == "https://other.example/~gitbook/mcp"
 
 
+@pytest.mark.default_edition
 @pytest.mark.parametrize("url", ["", "docs.pentaho.com", "ftp://docs.pentaho.com/mcp", "file:///etc/passwd"])
 def test_a_docs_address_that_is_not_http_is_refused(client, url):
     response = put(client, docs_mcp_url=url)

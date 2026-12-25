@@ -242,3 +242,8 @@ JOB_ENTRIES = (
     "Write to log",
     "Zip file",
 )
+
+#: What the writing standard reads (see ``Edition.names_module``): the names
+#: with capitals of their own, and what else a flow line may name.
+NAMES = STEPS + JOB_ENTRIES
+FLOW_LINE_NAMES = ()

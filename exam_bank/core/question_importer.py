@@ -416,7 +416,7 @@ def _bloom_of(item: dict) -> str:
 
 
 def import_from_pcm_exam_json(path: Path) -> List[Question]:
-    """Import questions from a Pentaho Content Manager ``exam.json``.
+    """Import questions from a Content Manager ``exam.json``.
 
     The inverse of ``exporter.export_pcm_exam_json``: each item's ``options``
     are split into key(s) + distractors using ``correct``/``correctIndices``,

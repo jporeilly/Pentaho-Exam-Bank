@@ -31,6 +31,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+from .. import edition
 from ..core.pcm_reader import list_pcm_courses
 from ..utils.config import config
 
@@ -57,7 +58,18 @@ def _configured_courses_dir() -> Path | None:
 
 
 def _handed_over_courses_dir() -> Path | None:
-    """PCM_REPO names the repository root; the courses live inside it."""
+    """The courses folder the editor is working in.
+
+    PCM_COURSES_DIR names it outright, and an editor whose courses are
+    not in the manager's own folder sends it. Otherwise PCM_REPO names the
+    repository root and the courses live inside it, but only for the
+    edition whose courses the manager's folder holds.
+    """
+    named = _env("PCM_COURSES_DIR")
+    if named:
+        return Path(named)
+    if not edition.current().courses_in_manager:
+        return None
     root = _env("PCM_REPO")
     return Path(root) / "courses" if root else None
 

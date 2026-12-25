@@ -23,6 +23,7 @@ import {
   type ReportNearest,
   type ReportSummary,
 } from "./api";
+import { levelName } from "./edition";
 import { Formatted } from "./inlineFormat";
 import { offersReplace, ReplaceDialog } from "./ReplaceDialog";
 
@@ -380,7 +381,9 @@ export function ReportPane({ openCourse = "" }: { openCourse?: string }) {
       <div className="report-head">
         <h3>{exam.name}</h3>
         <span className="pill">
-          {exam.level ? `Level ${exam.level.number} · ${exam.level.name}` : "No level"}
+          {exam.level
+            ? `Level ${exam.level.number} · ${levelName(exam.level.number, exam.level.name)}`
+            : "No level"}
         </span>
         {exam.sourceRef && <span className="mono faint">{exam.sourceRef}</span>}
       </div>
@@ -441,7 +444,11 @@ export function ReportPane({ openCourse = "" }: { openCourse?: string }) {
       </section>
 
       <section className="report-section">
-        <h4>{exam.bar ? `Level ${exam.bar.level} ${exam.bar.name} bar` : "Certification bar"}</h4>
+        <h4>
+          {exam.bar
+            ? `Level ${exam.bar.level} ${levelName(exam.bar.level, exam.bar.name)} bar`
+            : "Certification bar"}
+        </h4>
         <div className="card">
           <BarCheck exam={exam} />
         </div>

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>Pentaho Exam Bank</title>
+<title>Exam Bank</title>
 <!--
   The startup screen.
 
@@ -82,8 +82,8 @@
 <body>
   <div class="card" id="card">
     <div class="brand">
-      <span class="tile" aria-hidden="true">P</span>
-      <h1>Pentaho Exam Bank</h1>
+      <span class="tile" id="tile" aria-hidden="true"></span>
+      <h1 id="name">Exam Bank</h1>
     </div>
     <p class="status" id="status">Starting the application&hellip;</p>
     <div class="bar"><i></i></div>
@@ -96,6 +96,18 @@
 
 <script>
   const invoke = window.__TAURI__.core.invoke;
+
+  // The app's name is the edition's, and the shell knows it (its
+  // productName). This page is one file for every edition, so it asks.
+  // The tile shows the name's first letter.
+  if (window.__TAURI__.app && window.__TAURI__.app.getName) {
+    window.__TAURI__.app.getName().then(function (name) {
+      if (!name) return;
+      document.title = name;
+      document.getElementById("name").textContent = name;
+      document.getElementById("tile").textContent = name.charAt(0);
+    }, function () {});
+  }
   const statusEl = document.getElementById("status");
   const logEl = document.getElementById("log");
   const card = document.getElementById("card");

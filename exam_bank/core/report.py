@@ -36,6 +36,7 @@ from typing import Any, Iterable, Optional
 from . import similarity
 from .bank import BLOOM_LEVELS, STATUS_LABELS, STATUSES, ExamBankDB, Question
 from .pcm_reader import read_course_json
+from .words import level_name
 
 #: Apply or above: at or above it a question asks the candidate to USE what
 #: they know; below it, to recall or restate it.
@@ -53,11 +54,25 @@ ANALYZE_PLUS = frozenset({"Analyze", "Evaluate", "Create"})
 #: ladder but are a working standard, not an accredited one — an accredited
 #: blueprint derives its numbers from a job-task analysis of the role. Change
 #: them here and every exam is re-judged; they are defined nowhere else.
-BARS: dict[int, dict[str, Any]] = {
-    1: {"name": "Practitioner", "applyPlus": 50, "analyzePlus": 15, "evaluate": 1, "recall": 30},
-    2: {"name": "Specialty", "applyPlus": 60, "analyzePlus": 30, "evaluate": 5, "recall": 20},
-    3: {"name": "Certified", "applyPlus": 70, "analyzePlus": 40, "evaluate": 15, "recall": 15},
+_FLOORS: dict[int, dict[str, int]] = {
+    1: {"applyPlus": 50, "analyzePlus": 15, "evaluate": 1, "recall": 30},
+    2: {"applyPlus": 60, "analyzePlus": 30, "evaluate": 5, "recall": 20},
+    3: {"applyPlus": 70, "analyzePlus": 40, "evaluate": 15, "recall": 15},
 }
+
+
+def bars() -> dict[int, dict[str, Any]]:
+    """The bar for each level, with the level's name as this edition writes
+    it (``edition.level_names``): the figures are the same for every product,
+    the spelling of a level is not."""
+    return {number: {"name": level_name(number), **floors} for number, floors in _FLOORS.items()}
+
+
+def __getattr__(name: str) -> Any:
+    """``BARS``: ``bars()``, for the edition this process is."""
+    if name == "BARS":
+        return bars()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 #: Label for questions that belong to no certification — authored in the bank
 #: and never filed. They are real questions and are counted, just not under an
@@ -160,9 +175,9 @@ def _bar_check(summary: dict, level: Optional[dict]) -> Optional[dict]:
     "six percentage points" is not. Integer arithmetic throughout so a result
     exactly on the line cannot flip on floating-point noise.
     """
-    if not level or level["number"] not in BARS:
+    if not level or level["number"] not in _FLOORS:
         return None
-    bar = BARS[level["number"]]
+    bar = bars()[level["number"]]
     n = summary["questions"]
 
     def floor_rule(key: str, got: int, pct: int) -> dict:
@@ -365,7 +380,7 @@ def build_report(db: ExamBankDB, courses_dir: Optional[Path] = None) -> dict[str
     return {
         "levels": list(BLOOM_LEVELS),
         "statuses": [{"id": s, "label": STATUS_LABELS.get(s, s)} for s in STATUSES],
-        "bars": {str(k): v for k, v in BARS.items()},
+        "bars": {str(k): v for k, v in bars().items()},
         "coursesConfigured": courses_dir is not None,
         # At or above this nearest-neighbour score the report offers to
         # replace a question with a new one (similarity.REPLACE_AT).

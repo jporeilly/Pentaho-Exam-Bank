@@ -478,7 +478,13 @@ export interface ChatTurn {
 }
 
 /** What an answer was built from. `A1…` are this app's pages and open in
- *  Documentation; `P1…` are docs.pentaho.com pages and open in the browser. */
+ *  Documentation; `P1…` are the product's documentation pages and open in
+ *  the browser.
+ *
+ *  The second kind's name, like the docs switch in a chat request and the
+ *  grounding's second key, is a contract with the back end and the same in
+ *  every edition. Only what a person reads follows the edition; the pages
+ *  reach the grounding through `productGrounding` and never spell the key. */
 export interface ChatSource {
   id: string;
   kind: "app" | "pentaho";
@@ -493,18 +499,27 @@ export interface ChatSource {
   cited: boolean;
 }
 
+/** The search of the product's documentation site, for one answer. */
+export interface ProductGrounding {
+  searched: boolean;
+  found: number;
+  host: string;
+  ms?: number;
+  /** Why the search failed; the answer went ahead without it. */
+  error?: string;
+  /** Why it was not searched at all. */
+  reason?: string;
+}
+
 export interface ChatGrounding {
   app: { searched: boolean; found: number };
-  pentaho: {
-    searched: boolean;
-    found: number;
-    host: string;
-    ms?: number;
-    /** Why the search failed; the answer went ahead without it. */
-    error?: string;
-    /** Why it was not searched at all. */
-    reason?: string;
-  };
+  pentaho: ProductGrounding;
+}
+
+/** The product documentation half of an answer's grounding. A back end
+ *  whose edition has no documentation server may send none. */
+export function productGrounding(grounding: ChatGrounding): Partial<ProductGrounding> {
+  return grounding.pentaho ?? {};
 }
 
 /** One turn's answer. `answered` is false when neither source found
@@ -735,7 +750,8 @@ export interface Problem {
 
 /** One question read out of an uploaded file, with everything known against
  *  it: whether it can be graded, and whether the bank already has it. */
-/** Whether docs.pentaho.com backs a question's answer (core/docs_check). */
+/** Whether the product's documentation backs a question's answer
+ *  (core/docs_check). */
 export interface DocsCheckResult {
   status: "supported" | "not-found" | "error";
   detail: string;
@@ -1272,7 +1288,7 @@ export const api = {
       signal,
     }),
   docsMcpStatus: (url = "") => request<DocsMcpStatus>(`/api/docs-mcp/status${query({ url })}`),
-  /** Opens a docs.pentaho.com page in the system browser. The window has no
+  /** Opens a product documentation page in the system browser. The window has no
    *  way to do it itself: it is a webview without Tauri's APIs, where a
    *  target="_blank" link goes nowhere. */
   openUrl: (url: string) =>
@@ -1418,7 +1434,7 @@ export const api = {
     });
   },
   /** Save the chosen questions. They land as drafts whatever the file said. */
-  /** Look each question up in docs.pentaho.com. Writes nothing. */
+  /** Look each question up in the product's documentation. Writes nothing. */
   checkImportDocs: (questions: Question[]) =>
     request<{ results: DocsCheckResult[]; threshold: number; ms: number }>("/api/import/check-docs", {
       method: "POST",

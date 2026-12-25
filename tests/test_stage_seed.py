@@ -161,6 +161,7 @@ def test_the_manifest_id_tracks_content(pcm_git, tmp_path):
     assert json.loads((out / "manifest.json").read_text())["id"] != first
 
 
+@pytest.mark.default_edition
 def test_the_staged_seed_is_what_the_bank_lays_out_and_reads(pcm_git, tmp_path):
     from exam_bank.utils import seed
 
@@ -183,6 +184,7 @@ def real_pcm():
     return None
 
 
+@pytest.mark.default_edition
 @pytest.mark.skipif(real_pcm() is None, reason="needs a Content Manager checkout")
 def test_a_real_checkout_stages_small_and_the_bank_can_read_every_course(tmp_path):
     from exam_bank.utils import seed

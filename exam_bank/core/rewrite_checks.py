@@ -35,8 +35,11 @@ whose what when where why how can could should would may might must will
 shall one two three four five six seven eight nine ten while whether
 """.split())
 
-# What the writing standard itself changes is not a change of content: US
-# spelling, and numbers 10 and up in digits (WRITING_RULES).
+# What the writing standard itself changes is not a change of content: the
+# other English's spelling, and numbers 10 and up in digits (WRITING_RULES).
+# For comparing only: both texts are read through this, so "colour" and
+# "color" count as one word whichever way a rewrite moved it, and in whichever
+# English the edition is written. Nothing here changes what is proposed.
 _SPELLING = [
     (re.compile(r"\blicen[cs]e"), "license"), (re.compile(r"\bcatalogue"), "catalog"),
     (re.compile(r"(\w)our(s|ed|ing)?\b"), r"\1or\2"),

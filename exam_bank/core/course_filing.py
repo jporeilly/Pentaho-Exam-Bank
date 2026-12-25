@@ -47,8 +47,10 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .. import edition
 from .bank import Certification, ExamBankDB, Question
 from .pcm_reader import list_pcm_labs, read_course_json, summary_modules
+from .words import citation_starts_with
 
 #: What `uuid.uuid4()` looks like: an id the bank made up, not one a course gave.
 _MINTED = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -56,9 +58,11 @@ _MINTED = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 #: verify-course enforces: <course token>-m<module>-q<question>, e.g. di-m3-q7.
 STANDARD_ID = re.compile(r"^([a-z0-9]+)-m([1-9]\d*)-q([1-9]\d*)$")
 
-#: Words a new course's token is not taken from: they name a role or a level
-#: that several courses share.
-_TOKEN_SKIP = frozenset("developer analyst architect bi practitioner specialty certified lab pdi".split())
+def _token_skip() -> frozenset:
+    """Words a new course's token is not taken from: they name a role, a
+    level or a product that several courses share. The edition's own, since
+    each product names its roles and spells its levels its own way."""
+    return frozenset(edition.current().course_token_skip)
 
 
 def is_minted(question_id: str) -> bool:
@@ -80,12 +84,13 @@ class CourseMap:
     title_of_lab: dict[str, str] = field(default_factory=dict)    # lab dir -> lab title
 
     def lab_for(self, topic: str) -> str:
-        """The lab a generated topic names: its title, or "title — section"."""
+        """The lab a generated topic names: its title, or "title — section"
+        (joined as the edition joins a citation: ``words.join_citation``)."""
         topic = (topic or "").strip()
         if topic in self.lab_of_title:
             return self.lab_of_title[topic]
         for title, lab in sorted(self.lab_of_title.items(), key=lambda kv: -len(kv[0])):
-            if topic.startswith(title + " — "):
+            if citation_starts_with(topic, title):
                 return lab
         return ""
 
@@ -137,7 +142,8 @@ def _new_token(slug: str, taken: set[str]) -> str:
     """A token for a course none of whose questions has one yet: the first
     word of its slug that is not a role or level, made unique."""
     in_use = {m.group(1) for i in taken if (m := STANDARD_ID.match(i))}
-    words = [w for w in re.split(r"[^a-z0-9]+", slug.lower()) if w and w not in _TOKEN_SKIP]
+    skip = _token_skip()
+    words = [w for w in re.split(r"[^a-z0-9]+", slug.lower()) if w and w not in skip]
     base = words[0] if words else (re.sub(r"[^a-z0-9]", "", slug.lower())[:3] or "c")
     token, n = base, 2
     while token in in_use:

@@ -26,6 +26,7 @@ from typing import Any, Iterator
 
 from .bank import Question
 from .exporter import pcm_exam_items
+from .words import dashed
 
 
 #: What a server-graded exam leaves out of the published file: the answer and
@@ -249,7 +250,7 @@ def plan(
 
     stale = stale_blocks(document)
     if stale:
-        raise PublishRefused(
+        raise PublishRefused(dashed(
             f"{exam_path.parent.name}/exam.json carries configuration that moved "
             f"out of exam.json: {', '.join(stale)}. Publishing would re-commit "
             "it. `intake.contact` belongs in course.json, and a webhookSecret "
@@ -257,7 +258,7 @@ def plan(
             "block in the Content Editor first — this app will not strip it, "
             "because dropping an authored key silently is the same failure in "
             "the other direction."
-        )
+        ))
 
     items = pcm_exam_items(questions, source_label=source_label)
 
@@ -378,11 +379,11 @@ def apply(plan: PublishPlan, *, expect_sha: str = "") -> Path:
     a silent overwrite of somebody else's save.
     """
     if expect_sha and expect_sha != plan.source_sha:
-        raise PublishRefused(
+        raise PublishRefused(dashed(
             "The course's exam.json changed after this plan was made — most "
             "likely the Content Editor saved it. Nothing has been written. "
             "Look at the plan again against the current file."
-        )
+        ))
 
     current = plan.path.read_bytes() if plan.path.is_file() else b""
     if hashlib.sha256(current).hexdigest() != plan.source_sha:

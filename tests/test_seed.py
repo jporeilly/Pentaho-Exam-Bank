@@ -16,6 +16,7 @@ from exam_bank.core.pcm_reader import list_pcm_courses, list_pcm_labs
 from exam_bank.utils import config, seed
 
 from tests.test_api import client, db_path  # noqa: F401  (fixtures)
+from tests.conftest import own_course
 
 
 def make_seed(root: Path, courses=("alpha",), seed_id="one") -> Path:
@@ -23,7 +24,7 @@ def make_seed(root: Path, courses=("alpha",), seed_id="one") -> Path:
     for name in courses:
         course = root / "courses" / name
         (course / "01-intro").mkdir(parents=True, exist_ok=True)
-        (course / "course.json").write_text(json.dumps({"id": name, "title": name.title()}))
+        (course / "course.json").write_text(json.dumps(own_course(id=name, title=name.title())))
         (course / "SUMMARY.md").write_text("# toc\n\n## Basics\n\n* [Intro](01-intro/guide.md)\n")
         (course / "01-intro" / "manifest.json").write_text(json.dumps({"title": "Intro", "order": 1}))
         (course / "01-intro" / "guide.md").write_text("# Intro\n\n## Step\n\nDo it.\n")
@@ -149,6 +150,7 @@ def test_is_seeded_recognises_both_copies_and_nothing_else(tmp_path, monkeypatch
 
 # ── config.py: where the seed ranks ─────────────────────────────────
 
+@pytest.mark.default_edition
 def test_the_own_seed_is_used_when_nothing_else_answers(env, monkeypatch):
     make_seed(env / "bundle")
     monkeypatch.setenv("PEB_SEED_DIR", str(env / "bundle"))
@@ -157,6 +159,7 @@ def test_the_own_seed_is_used_when_nothing_else_answers(env, monkeypatch):
     assert (Path(got) / "alpha" / "course.json").is_file()
 
 
+@pytest.mark.default_edition
 def test_the_environment_beats_every_seed(env, monkeypatch):
     make_seed(env / "bundle")
     monkeypatch.setenv("PEB_SEED_DIR", str(env / "bundle"))
@@ -167,6 +170,7 @@ def test_the_environment_beats_every_seed(env, monkeypatch):
     assert not (env / "state" / "pcm-seed").exists()   # and nothing was laid out
 
 
+@pytest.mark.default_edition
 def test_the_installers_hint_beats_every_seed(env, monkeypatch):
     make_seed(env / "bundle")
     monkeypatch.setenv("PEB_SEED_DIR", str(env / "bundle"))
@@ -176,6 +180,7 @@ def test_the_installers_hint_beats_every_seed(env, monkeypatch):
     assert config._default_pcm_courses_dir() == str(repo / "courses")
 
 
+@pytest.mark.default_edition
 def test_the_editors_copy_beats_the_banks_own(env, monkeypatch):
     """Two seeded apps must read one set of courses, not two that drift."""
     make_seed(env / "bundle")
@@ -192,6 +197,7 @@ def test_without_any_seed_nothing_found_is_still_empty(env):
     assert config._default_pcm_courses_dir() == ""
 
 
+@pytest.mark.default_edition
 def test_health_says_when_the_courses_are_seeded(env, client, monkeypatch):  # noqa: F811
     make_seed(env / "bundle")
     monkeypatch.setenv("PEB_SEED_DIR", str(env / "bundle"))

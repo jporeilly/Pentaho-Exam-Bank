@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from . import seed as _seed
+from .. import edition as _edition
 
 # Where the CODE is: the repo root, two levels above this package
 # (exam_bank/utils/config.py). Everything that needs a path off it imports
@@ -31,12 +32,20 @@ def state_dir() -> Path:
     package under a read-only directory and importing it.
 
     ``PEB_STATE_DIR`` is how the installed shell points this at
-    ``%APPDATA%\\com.pentaho.exam-bank`` (Tauri's ``app_data_dir``). Unset — which is every checkout — it is the repo's
+    ``%APPDATA%\\<the edition's identifier>`` (Tauri's ``app_data_dir``). Unset — which is every checkout — it is the repo's
     own ``assets/``, exactly as before, so development is unchanged.
+
+    A checkout run as any other edition keeps its state in
+    ``assets/<edition id>``: two editions never share a database, an
+    installed pair because their identifiers differ and a checkout
+    because of this.
     """
     override = os.environ.get("PEB_STATE_DIR", "").strip()
     if override:
         return Path(override).expanduser()
+    ed = _edition.current()
+    if ed.id != _edition.DEFAULT_ID:
+        return PROJECT_ROOT / "assets" / ed.id
     return PROJECT_ROOT / "assets"
 
 
@@ -80,9 +89,11 @@ def adopt_pre_rename_db(db_dir: Path, db_path: Path) -> bool:
 # 0. From assets/db/<pre-rename name> (the name this app shipped under)
 adopt_pre_rename_db(DB_DIR, DB_PATH)
 
-# 1. From ~/.question_bank/ (legacy)
+# 1. From ~/.question_bank/ (legacy). Only the edition that folder was
+# ever written by: any other edition starts with an empty bank, never with
+# another product's questions (edition.adopts_legacy_bank).
 _OLD_DIR = Path.home() / PRE_RENAME_HOME_DIR
-if _OLD_DIR.exists():
+if _OLD_DIR.exists() and _edition.current().adopts_legacy_bank:
     _old_db = _OLD_DIR / PRE_RENAME_DB_NAME
     _old_cfg = _OLD_DIR / "config.json"
     if _old_db.exists() and not DB_PATH.exists():
@@ -105,10 +116,11 @@ elif _OLD_CONFIG.exists() and CONFIG_FILE.exists():
 # Editor has been writing the second for several releases. The VALUE is the
 # repo ROOT, not the courses directory — that is the shape the editor
 # already stores, and matching it means one search answers for both.
-_PCM_HINT_KEYS = (
-    r"SOFTWARE\Pentaho\ExamBank",
-    r"SOFTWARE\Pentaho\ContentEditor",
-)
+# The key names are the edition's (edition.hint_keys).
+def _pcm_hint_keys() -> tuple:
+    return _edition.current().hint_keys
+
+
 _PCM_HINT_VALUE = "PcmRepo"
 
 
@@ -133,7 +145,7 @@ def _installer_hint() -> Optional[Path]:
 
     views = (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY)
     for hive in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
-        for key_path in _PCM_HINT_KEYS:
+        for key_path in _pcm_hint_keys():
             for view in views:
                 try:
                     with winreg.OpenKey(
@@ -168,6 +180,26 @@ def _default_pcm_courses_dir() -> str:
     reports properly. A guessed path would fail later and further from the
     cause.
     """
+    ed = _edition.current()
+
+    # The courses folder itself, when someone names it. The Content
+    # Manager and the Content Editor read the same variable, and an
+    # edition whose courses are not in the manager's own folder is found
+    # this way: its editor passes it when it opens the bank.
+    named = os.environ.get("PCM_COURSES_DIR", "").strip()
+    if named:
+        candidate = Path(named).expanduser()
+        if candidate.is_dir():
+            return str(candidate)
+
+    if not ed.courses_in_manager:
+        # Never the manager's own courses folder, and never a seed: both
+        # hold another edition's courses. The editor's own courses folder
+        # is the one place worth looking; nothing there means
+        # unconfigured, and Settings has the field.
+        own = _seed.editor_own_courses_dir(ed.editor_app_id)
+        return str(own) if own is not None else ""
+
     from_env = os.environ.get("PCM_REPO", "").strip()
     if from_env:
         # Not trusted blindly. A stale PCM_REPO left over from a machine
@@ -193,7 +225,9 @@ def _default_pcm_courses_dir() -> str:
     if own_seed is not None:
         return str(own_seed)
 
-    sibling = PROJECT_ROOT.parent / "Pentaho-Content-Manager" / "courses"
+    if not ed.manager_checkout:
+        return ""
+    sibling = PROJECT_ROOT.parent / ed.manager_checkout / "courses"
     return str(sibling) if sibling.is_dir() else ""
 
 
@@ -237,8 +271,11 @@ class AppConfig:
     # On by default - it is what makes the chat useful for writing questions
     # about the products - and one switch in Settings turns it off, after
     # which nothing is sent to the docs site.
-    docs_mcp_enabled: bool = True
-    docs_mcp_url: str = "https://docs.pentaho.com/~gitbook/mcp"
+    #
+    # Both defaults are the edition's: a product with no documentation
+    # server starts with the connection off and no address.
+    docs_mcp_enabled: bool = field(default_factory=lambda: bool(_edition.current().docs_url))
+    docs_mcp_url: str = field(default_factory=lambda: _edition.current().docs_url)
 
     # Defaults for question generation
     default_difficulty: str = "Medium"
@@ -260,8 +297,9 @@ class AppConfig:
     # Where a published exam is pushed so installed Content Managers see it:
     # the distribution repo every learner's app syncs from at launch. The
     # Content Editor's own publish pushes to the same place.
-    courses_repo_url: str = "https://github.com/jporeilly/Pentaho-Courses.git"
-    courses_repo_ref: str = "main"
+    # The edition's own repository; "" when it has none yet.
+    courses_repo_url: str = field(default_factory=lambda: _edition.current().courses_repo_url)
+    courses_repo_ref: str = field(default_factory=lambda: _edition.current().courses_repo_ref)
 
     # Auto-backup
     auto_backup_enabled: bool = False

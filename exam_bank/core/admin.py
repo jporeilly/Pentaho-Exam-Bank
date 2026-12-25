@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .bank import ExamBankDB
+from .words import dashed
 
 #: Filters a bulk deletion may be narrowed by. Deliberately a small set: every
 #: one of these is a field an author can see in the bank list, so what gets
@@ -119,11 +120,11 @@ def delete_questions(
     narrowing = _active(filters)
 
     if not narrowing and not everything:
-        raise DeletionRefused(
+        raise DeletionRefused(dashed(
             "That would delete every question in the bank, because no filter "
             "narrows it. If that is the intention, say so explicitly — an "
             "empty filter is far more often a cleared one."
-        )
+        ))
 
     current = db.search_count(**narrowing)
     if current != expect_count:

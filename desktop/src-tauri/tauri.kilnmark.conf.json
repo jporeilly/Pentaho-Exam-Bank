@@ -1,0 +1,47 @@
+{
+  "$schema": "https://schema.tauri.app/config/2.0.0",
+  "productName": "Kilnmark Exam Bank",
+  "mainBinaryName": "kilnmark-exam-bank",
+  "identifier": "com.kilnmark.exam-bank",
+  "build": {
+    "beforeBuildCommand": "npm run fetch:python && node ../scripts/with-edition.mjs kilnmark npm run build:ui && node ../scripts/with-edition.mjs kilnmark npm run stage:app"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Kilnmark Exam Bank",
+        "width": 1440,
+        "height": 920,
+        "minWidth": 1000,
+        "minHeight": 640,
+        "resizable": true,
+        "center": true,
+        "visible": false
+      }
+    ]
+  },
+  "bundle": {
+    "icon": [
+      "icons/kilnmark/32x32.png",
+      "icons/kilnmark/128x128.png",
+      "icons/kilnmark/128x128@2x.png",
+      "icons/kilnmark/icon.ico"
+    ],
+    "resources": {
+      "../scripts/find-courses.ps1": null
+    },
+    "shortDescription": "Write, review and publish exam questions for Kilnmark courses",
+    "longDescription": "Writes exam questions from the content of Kilnmark courses, holds them in a bank for review, and publishes them into a course's own exam file without touching the settings the Content Editor owns. Also exports QTI 2.1, Moodle XML, CSV, Word and printable PDF papers weighted across topics.",
+    "publisher": "Kilnmark Academy",
+    "windows": {
+      "nsis": {
+        "installMode": "both",
+        "installerIcon": "icons/kilnmark/icon.ico",
+        "installerHooks": "nsis/kilnmark-hooks.nsh",
+        "headerImage": "icons/kilnmark/nsis-header.bmp",
+        "sidebarImage": "icons/kilnmark/nsis-sidebar.bmp"
+      }
+    }
+  }
+}

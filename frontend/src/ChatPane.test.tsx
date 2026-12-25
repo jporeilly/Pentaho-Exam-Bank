@@ -14,6 +14,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatPane, historyOf } from "./ChatPane";
 import type { ChatAnswer, Settings } from "./api";
+import { edition } from "./edition";
+
+// The second source, its switch and its example question belong to an
+// edition whose product has a documentation server (src/editions.ts
+// `hasProductDocs`). edition.test.ts holds what the others show instead.
+const noDocs = !edition.hasProductDocs;
 
 function answer(over: Partial<ChatAnswer> = {}): ChatAnswer {
   return {
@@ -205,7 +211,7 @@ describe("when there is no answer", () => {
     expect(screen.queryByText(/Answered by/)).not.toBeInTheDocument();
   });
 
-  it("says when docs.pentaho.com could not be searched", async () => {
+  it.skipIf(noDocs)("says when docs.pentaho.com could not be searched (skipped in an edition with no docs server)", async () => {
     mockApi({
       chat: answer({
         sources: answer().sources.filter((s) => s.kind === "app"),
@@ -277,7 +283,7 @@ describe("the conversation", () => {
     expect(screen.queryByText("How do I publish an exam?")).not.toBeInTheDocument();
   });
 
-  it("starts from a suggested question", async () => {
+  it.skipIf(edition.id !== "pentaho")("starts from a suggested question (the default edition's own example)", async () => {
     const { chats } = mockApi();
     render(<ChatPane onOpenDoc={() => {}} />);
 
@@ -285,9 +291,19 @@ describe("the conversation", () => {
     await screen.findByText(/Answered by/);
     expect(chats[0].messages[0].content).toBe("Which ports does Pentaho Server use?");
   });
+
+  it("starts from any of this edition's suggested questions", async () => {
+    const { chats } = mockApi();
+    render(<ChatPane onOpenDoc={() => {}} />);
+
+    const last = edition.chatStarters[edition.chatStarters.length - 1];
+    await userEvent.click(screen.getByRole("button", { name: last }));
+    await screen.findByText(/Answered by/);
+    expect(chats[0].messages[0].content).toBe(last);
+  });
 });
 
-describe("the source switches", () => {
+describe.skipIf(noDocs)("the source switches (skipped in an edition with no docs server)", () => {
   it("sends which sources to search", async () => {
     const { chats } = mockApi();
     render(<ChatPane onOpenDoc={() => {}} />);

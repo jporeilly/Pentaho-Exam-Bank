@@ -21,6 +21,7 @@ import {
   type Settings,
   type SettingsResponse,
 } from "./api";
+import { edition } from "./edition";
 
 /** One labelled control.
  *
@@ -99,7 +100,8 @@ export function SettingsPane({ onSaved }: { onSaved?: () => void } = {}) {
         setDraft(body.settings);
         // Checked on opening only while it is on: someone who turned it off
         // may not want the docs site contacted. "Test connection" still asks.
-        if (body.settings.docs_mcp_enabled) checkMcp();
+        // An edition with no docs server shows no connection, and asks nothing.
+        if (edition.hasProductDocs && body.settings.docs_mcp_enabled) checkMcp();
       })
       .catch((e: unknown) => setError(e instanceof ApiError ? e.message : String(e)));
   }, []);
@@ -282,39 +284,41 @@ export function SettingsPane({ onSaved }: { onSaved?: () => void } = {}) {
         )}
       </Section>
 
-      <Section
-        title="Pentaho documentation"
-        hint="AI Chat searches docs.pentaho.com alongside this app's own documentation, through the MCP server GitBook publishes for the docs site."
-      >
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={draft.docs_mcp_enabled}
-            onChange={(e) => set("docs_mcp_enabled", e.target.checked)}
-          />
-          Search docs.pentaho.com from AI Chat
-        </label>
-        <Field
-          label="MCP server"
-          hint={
-            <>
-              A GitBook docs site serves one at <code className="mono">/~gitbook/mcp</code>.
-              Only a question's text is sent to it.
-            </>
-          }
+      {edition.hasProductDocs && (
+        <Section
+          title={edition.docsName}
+          hint={`AI Chat searches ${edition.docsHost} alongside this app's own documentation, through the MCP server GitBook publishes for the docs site.`}
         >
-          <input
-            value={draft.docs_mcp_url}
-            onChange={(e) => set("docs_mcp_url", e.target.value)}
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={draft.docs_mcp_enabled}
+              onChange={(e) => set("docs_mcp_enabled", e.target.checked)}
+            />
+            Search {edition.docsHost} from AI Chat
+          </label>
+          <Field
+            label="MCP server"
+            hint={
+              <>
+                A GitBook docs site serves one at <code className="mono">/~gitbook/mcp</code>.
+                Only a question's text is sent to it.
+              </>
+            }
+          >
+            <input
+              value={draft.docs_mcp_url}
+              onChange={(e) => set("docs_mcp_url", e.target.value)}
+            />
+          </Field>
+          <McpStatus
+            status={mcp}
+            checking={checking}
+            enabled={loaded.settings.docs_mcp_enabled}
+            onTest={() => checkMcp(draft.docs_mcp_url)}
           />
-        </Field>
-        <McpStatus
-          status={mcp}
-          checking={checking}
-          enabled={loaded.settings.docs_mcp_enabled}
-          onTest={() => checkMcp(draft.docs_mcp_url)}
-        />
-      </Section>
+        </Section>
+      )}
 
       <Section title="Where things are">
         <Field
@@ -443,19 +447,21 @@ export function SettingsPane({ onSaved }: { onSaved?: () => void } = {}) {
               onChange={(e) => set("duplicate_threshold", Number(e.target.value))}
             />
           </Field>
-          <Field
-            label="Docs check threshold"
-            hint="How much of a correct answer's wording docs.pentaho.com must carry for Import's docs check to count it as backed."
-          >
-            <input
-              type="number"
-              min={0}
-              max={1}
-              step={0.05}
-              value={draft.validation_threshold}
-              onChange={(e) => set("validation_threshold", Number(e.target.value))}
-            />
-          </Field>
+          {edition.hasProductDocs && (
+            <Field
+              label="Docs check threshold"
+              hint={`How much of a correct answer's wording ${edition.docsHost} must carry for Import's docs check to count it as backed.`}
+            >
+              <input
+                type="number"
+                min={0}
+                max={1}
+                step={0.05}
+                value={draft.validation_threshold}
+                onChange={(e) => set("validation_threshold", Number(e.target.value))}
+              />
+            </Field>
+          )}
         </div>
       </Section>
 

@@ -23,6 +23,7 @@ from .inline_format import (
     blocks, fill_element, runs, to_html, to_html_paragraphs, to_plain, to_plain_blocks,
 )
 from .stem_text import question_only
+from .words import citation_in_course, dashed
 
 
 def export_csv(questions: List[Question], path: Path):
@@ -213,7 +214,7 @@ def pcm_exam_items(
         if authored:
             item["source"] = authored
         elif source_label and cite:
-            item["source"] = f"{source_label}: {cite}"
+            item["source"] = citation_in_course(source_label, cite)
         elif cite:
             item["source"] = cite
         elif q.source_file:
@@ -236,7 +237,7 @@ def export_pcm_exam_json(
     webhook_secret: str = "",
     source_label: str = "",
 ):
-    """Export questions as a complete Pentaho Content Manager ``exam.json``.
+    """Export questions as a complete Content Manager ``exam.json``.
 
     A whole document, for the author to download and place. It carries only
     the settings named here, so it is **not** how an existing course gets
@@ -484,7 +485,7 @@ def export_docx(questions: List[Question], path: Path):
 
     for i, q in enumerate(questions, 1):
         # -- Question number and format label --
-        heading_text = f"Question {i}  —  {q.format_label}"
+        heading_text = dashed(f"Question {i}  —  ") + q.format_label
         doc.add_heading(heading_text, level=2)
 
         # -- Metadata line: Topic, Difficulty, Bloom's --

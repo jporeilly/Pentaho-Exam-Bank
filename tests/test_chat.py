@@ -126,6 +126,7 @@ def test_which_sources_the_answer_cites_is_marked(client, model, pentaho):
     assert cited["A1"] is True and cited["P2"] is True and cited["P1"] is False
 
 
+@pytest.mark.default_edition
 def test_the_model_is_given_the_sources_and_the_question(client, model, pentaho):
     ask(client, "How do I publish and push an exam?")
     last = model["messages"][-1]["content"]

@@ -4,6 +4,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SettingsPane } from "./SettingsPane";
 import type { DocsMcpStatus, Settings, SettingsResponse } from "./api";
+import { edition } from "./edition";
+
+// The product-documentation section is drawn only by an edition whose
+// product has a documentation server (src/editions.ts `hasProductDocs`).
+// edition.test.ts holds what the other editions show instead: nothing.
+const noDocs = !edition.hasProductDocs;
 
 const MCP_OK: DocsMcpStatus = {
   enabled: true, url: "https://docs.pentaho.com/~gitbook/mcp", ok: true,
@@ -250,7 +256,7 @@ describe("saving", () => {
   });
 });
 
-describe("the Pentaho docs connection", () => {
+describe.skipIf(noDocs)("the Pentaho docs connection (skipped in an edition with no docs server)", () => {
   it("shows the server answering: who, how fast, which tools", async () => {
     mockApi();
     render(<SettingsPane />);

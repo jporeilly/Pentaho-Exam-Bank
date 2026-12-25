@@ -1,7 +1,26 @@
-"""Prompt construction and constants for AI question generation."""
+"""Prompt construction and constants for AI question generation.
 
+**The rules are per edition.** Each one below is written once, with a
+``<<slot>>`` where it speaks of the product: its name, its components, a
+worked example in its terms, which English it is written in. The edition
+fills the slots (``exam_bank/edition.py``, the ``prompt_`` fields), so one
+code base writes questions about more than one product and never tells a
+model about the wrong one.
+
+The names every caller reads are unchanged: ``WRITING_RULES``,
+``GENERATION_SYSTEM_PROMPT`` and the rest are attributes of this module, and
+each is the text for the edition the process is running as. Read them as
+``generation_prompts.WRITING_RULES`` at the time of use, not with a
+``from ... import`` at the top of a module: an import takes the text once.
+
+The default edition's text is fixed, to the byte, by
+``tests/fixtures/default_edition_texts.json``.
+"""
+
+from functools import lru_cache
 from typing import List, Optional
 
+from .. import edition
 from .source import SlideInfo
 
 
@@ -10,7 +29,7 @@ from .source import SlideInfo
 # stem regeneration. The two fields do different jobs, and a model left to
 # guess puts a question in the scenario or piles the context into the stem.
 # core/stem_text.py checks the result, since a model can still ignore this.
-SCENARIO_AND_STEM_RULES = """\
+_SCENARIO_AND_STEM_RULES = """\
 - **scenario** - one to three STATEMENTS that set the scene: a real working
   situation, who is involved and what they are dealing with. Statements only -
   never a question, never a "?". It gives the question the context it needs
@@ -28,7 +47,7 @@ SCENARIO_AND_STEM_RULES = """\
 # ..."); the owner asked for the correct answer only, set out so it reads
 # well after the exam. core/explanation_style.py checks the result, since a
 # model can still slip back into the old labels.
-EXPLANATION_RULES = """\
+_EXPLANATION_RULES = """\
 - **explanation** - why the correct answer is correct, and nothing else. Do NOT
   discuss the wrong options and do NOT label options "Correct:" or "Incorrect:".
   For a multi-select, explain each correct answer.
@@ -45,20 +64,7 @@ EXPLANATION_RULES = """\
 - A visual makes the answer easier to see. Add one whenever the question
   turns on an order, a structure or a piece of code - one visual at most, as
   a paragraph of its own after the first:
-  - Order: a flow line of PDI's exact step or job entry names joined by
-    arrows - Table input → Filter rows → Table output. Never a generic name
-    ("Input step") or something that is not a step ("Preview"). Arrows are
-    for PDI steps only.
-  - Code: a code block of the piece the answer turns on - a JSONPath or
-    regular expression, SQL, MDX, XML, a properties or JSON file: a line of
-    ``` with the language (json, sql, xml, properties, regex), the code, and
-    a line of ```. Inside the JSON string that is
-    "\\n\\n```json\\n{...}\\n```\\n\\n". Only code the question gives, or a
-    minimal sample of the structure it describes, valid as written (JSON
-    that parses).
-  - Structure: a small diagram in a code block marked text - a hierarchy's
-    levels, a report's bands, nested grants, a folder tree - drawn with
-    indentation, one item per line.
+<<visuals>>
   At most 10 lines. A question about a plain fact needs no visual.
 - Say each point once, directly, and stop. No sentence that only restates
   another, and no padding such as "This ensures that", "This approach
@@ -85,7 +91,7 @@ EXPLANATION_RULES = """\
 # several") that a rewrite told to "copy each answer exactly" had kept. A cut
 # answer is now named as an error to fix, and what makes an answer right
 # moved to ANSWER_RULES, which generation shares.
-PROOFREAD_RULES = """\
+_PROOFREAD_RULES = """\
 - Proofread as an exacting copy editor: spelling, grammar, punctuation,
   capitalization, agreement, and sentences a reader takes in at the first
   reading. Fix every error; change nothing that is not one. Where a sentence
@@ -93,7 +99,7 @@ PROOFREAD_RULES = """\
 - Scenario and question: keep every sentence, fact, name, number and
   condition. Never shorten, summarize or drop a detail - the question may
   turn on it. Never add a reason, a cause or a hint. Keep the author's terms
-  (a driver job stays a driver job); do not swap them for synonyms.
+  (<<term>>); do not swap them for synonyms.
 - Answers: keep what each one claims, and copy it exactly unless it holds an
   error. An answer that is cut short, is missing a word it needs, or is hard
   to read IS an error: complete it with the fewest words that make it read
@@ -105,7 +111,7 @@ PROOFREAD_RULES = """\
 # writing_style.answer_notes and style_notes, validation.problems_with, and
 # the model's own check (REWRITE_CHECK_RULES) - so a question that follows
 # them passes.
-ANSWER_RULES = """\
+_ANSWER_RULES = """\
 - Every answer is complete: a whole phrase or sentence that reads on its own
   and says exactly what it means, with every word it needs. Never cut an
   answer short to fit a length - "URLs and codes split into several" is cut
@@ -125,8 +131,8 @@ ANSWER_RULES = """\
 # GENERATION_SYSTEM_PROMPT - "write exam questions about the concept this
 # course section teaches" - while its instruction said "polish this reviewed
 # question": two jobs at odds, and a 12B model resolved them by re-authoring.
-REWRITE_SYSTEM_PROMPT = """\
-You are an exacting copy editor and a Pentaho subject matter expert. You
+_REWRITE_SYSTEM_PROMPT = """\
+You are an exacting copy editor and a <<product>> subject matter expert. You
 polish certification exam questions that have already been reviewed, to one
 template, so that every question in an exam looks and reads the same. You fix
 what is wrong - spelling, grammar, punctuation, an answer cut short, an
@@ -142,29 +148,18 @@ or change which answer is correct. Return ONLY valid JSON."""
 # beside PDI's own "Stream lookup". One rule per job, below; the mechanical
 # part is applied after the model as well (core/writing_style.py), because a
 # model told the rule still slips.
-WRITING_RULES = """\
-- `code` (backticks) only for an exact name or literal as it appears in a
-  file, field, query or screen: field, column, table and key names, file
-  names, paths, variables, expressions, and literal values as typed -
-  `region_code`, `$.customers[*].region_code`, `kettle.properties`,
-  `${INPUT_DIR}`, `Y`. Never in quotation marks. NOT for ordinary nouns
-  (customer data, order records, a region file) and NOT for numbers in a
-  sentence (a price of 49.99, 20 rows).
-- PDI steps, job entries, perspectives and menu items are named exactly as PDI
-  shows them, as plain text without quotes: Stream lookup, Filter rows, Text
-  file input, Select values. Add "step" or "option" where the name could be
-  read as an ordinary word: the Copy option.
+_WRITING_RULES = """\
+<<code rule>>
+<<names rule>>
 - No quotation marks around ordinary words or for emphasis: sales records, not
   'sales' records. Never single quotes. Double quotes only for words quoted
   exactly as written, such as an error message.
 - Straight quotes and apostrophes, never curly ones. No contractions: does
   not, cannot, it is.
-- American spelling (normalize, behavior, color), except in a product's own
-  names (Row normaliser).
+<<spelling rule>>
 - Bold (double asterisks) only for the explanation's key terms - never in the
   scenario, the question or an answer, where it would make words stand out.
-- A serial comma before "and" or "or" in a list of three or more: fields,
-  rows, and steps.
+<<list rule>>
 - Numbers: one to nine in words, 10 and above in digits, and digits for every
   value, size or count with a unit (5 GB, 3 ms); thousands with commas
   (10,000)."""
@@ -173,7 +168,7 @@ WRITING_RULES = """\
 # model replace a verified fact (a canvas preview starts every step, so a
 # connected output step DOES write) with an invented opposite ("without ...
 # writing to a destination"). The facts are the reviewed part; keep them.
-EXPLANATION_REWRITE_RULES = """\
+_EXPLANATION_REWRITE_RULES = """\
 - If the CURRENT explanation already explains only why the correct answer is
   right, with no padding, it has been reviewed: keep its sentences word for
   word, fixing only an error. Do not reword it, lengthen it or add to it -
@@ -193,7 +188,7 @@ EXPLANATION_REWRITE_RULES = """\
 # explanation are CORRECT, nothing was lost or added, and the language is
 # clean. Its findings are notes on the proposal, so a rewrite with any of
 # them waits for the author instead of being accepted with the rest.
-REWRITE_CHECK_RULES = """\
+_REWRITE_CHECK_RULES = """\
 - The answer marked correct is correct, and no answer marked wrong is also
   correct.
 - The explanation is accurate, agrees with the correct answer, and says each
@@ -211,7 +206,7 @@ REWRITE_CHECK_RULES = """\
   every sentence reads clearly at the first reading."""
 
 
-GENERATION_SYSTEM_PROMPT = """\
+_GENERATION_SYSTEM_PROMPT = """\
 You are an expert certification exam item writer.
 
 You are given one section of a training course. Use it to work out WHICH concept,
@@ -225,7 +220,7 @@ configured badly. Never test recall of the exercise: which button to click, what
 sample file held, what one run produced. If rewriting the workshop with a different
 example would spoil your question, you have examined the workshop.
 
-2. THE ANSWER MUST BE TRUE. Use established knowledge of Pentaho and the
+2. THE ANSWER MUST BE TRUE. Use established knowledge of <<product>> and the
 technologies around it. It need not be a sentence from the material, but it must be
 correct - a plausible invention is the worst thing you can produce, because it will
 be marked right in a real exam. Unsure of a fact? Ask about something you are sure of.
@@ -233,7 +228,7 @@ be marked right in a real exam. Unsure of a fact? Ask about something you are su
 3. THE QUESTION MUST STAND ALONE. A candidate answers it months later with no course
 in front of them. Never name a lab, section, module or step, and never mention
 "the workshop", "the source material" or where anything came from. Never refer to
-something they cannot see - "the optimized transformation", "this environment".
+something they cannot see - "<<unseen>>", "this environment".
 Never ask them to recall a benchmark or a hardware-specific timing. The Topic you
 are given is a filing label, not the subject to ask about.
 
@@ -245,37 +240,25 @@ environment setup, a welcome page, instructions for using the guide - there is n
 certification question in any of it, and a forced one is worse than none.
 
 FORMAT - real certification exam style:
-""" + SCENARIO_AND_STEM_RULES + """
+<<SCENARIO_AND_STEM_RULES>>
 - **key** / **keys** - the correct answer(s): true, and about the concept.
 - **distractors** - plausible but wrong. A common misconception, a confusion with a
   neighboring feature, or a partial truth. Similar in length to the key,
   grammatically consistent with the stem. Never "All/None of the above".
-""" + ANSWER_RULES + """
-""" + EXPLANATION_RULES + """
+<<ANSWER_RULES>>
+<<EXPLANATION_RULES>>
 - **key_source_text** - a short quote from the section showing this TOPIC is part of
   the course. It anchors the question to the syllabus and need NOT contain the
   answer. Internal only; never shown to a candidate.
 
 WRITING - quotes, names and punctuation, in every field a candidate sees:
-""" + WRITING_RULES + """
+<<WRITING_RULES>>
 
 Answer with the JSON array and nothing else. Do not think aloud, explain yourself,
 or add commentary before or after it.
 
 EXAMPLE of the exact format expected:
-  Scenario: "A retailer runs separate customer, order and loyalty systems, and each \
-team keeps its own copy of the customer record."
-  Stem: "What are two reasons to use Pentaho Data Integration (PDI) to break down \
-those data silos?"
-  Keys: ["PDI can provide a complete 360-degree view of the master data, such as \
-customer or patient records.", "PDI creates a central, searchable data repository for \
-the entire data estate."]
-  Distractors: ["PDI automatically classifies disparate data for easier search and \
-retrieval.", "PDI helps businesses comply with key regulations like HIPAA and EHR."]
-  Explanation: "PDI **integrates disparate sources** into one unified view of the \
-master data, so every team works from the same customer record instead of its own \
-copy.\\n\\nBecause the integrated data lands in one place, it also becomes a \
-**central, searchable repository** for the whole data estate."
+<<example>>
 
 Follow Bloom's Taxonomy levels for cognitive rigor:
 - Remember: Recall facts
@@ -286,6 +269,86 @@ Follow Bloom's Taxonomy levels for cognitive rigor:
 - Create: Produce new work
 
 Return your response as a JSON array of question objects."""
+
+
+# --- filling the slots --------------------------------------------------------
+
+# The words of the rules themselves, where the two Englishes spell them
+# differently. The rules are written once, in the default edition's English;
+# an edition written in British English reads them through this. Kept to the
+# words the rules actually use: tests/test_edition_words.py fails if a rule
+# gains an American spelling this does not know.
+#
+# The Bloom levels are left alone: "Analyze" is a name the bank stores and
+# the pages show, the same in every edition, not a word of the prose.
+_BRITISH = (
+    ("capitalization", "capitalisation"),
+    ("summarize", "summarise"),
+    ("neighboring", "neighbouring"),
+    ("ending in a\n  period,", "ending in a\n  full stop,"),
+)
+
+
+def _slots(ed: edition.Edition) -> tuple:
+    return (
+        ("<<visuals>>", ed.prompt_visuals),
+        ("<<term>>", ed.prompt_term_example),
+        ("<<code rule>>", ed.prompt_code_rule),
+        ("<<names rule>>", ed.prompt_names_rule),
+        ("<<spelling rule>>", ed.prompt_spelling_rule),
+        ("<<list rule>>", ed.prompt_list_rule),
+        ("<<unseen>>", ed.prompt_unseen_example),
+        ("<<example>>", ed.prompt_example),
+        ("<<product>>", ed.product),
+    )
+
+
+def in_house_english(text: str, ed: Optional[edition.Edition] = None) -> str:
+    """A rule written in the default edition's English, in this edition's."""
+    ed = ed or edition.current()
+    if ed.english == "British":
+        for american, british in _BRITISH:
+            text = text.replace(american, british)
+    return text
+
+
+def _fill(template: str, ed: edition.Edition) -> str:
+    for slot, words in _slots(ed):
+        template = template.replace(slot, words)
+    return in_house_english(template, ed)
+
+
+_SIMPLE = {
+    "SCENARIO_AND_STEM_RULES": _SCENARIO_AND_STEM_RULES,
+    "EXPLANATION_RULES": _EXPLANATION_RULES,
+    "PROOFREAD_RULES": _PROOFREAD_RULES,
+    "ANSWER_RULES": _ANSWER_RULES,
+    "REWRITE_SYSTEM_PROMPT": _REWRITE_SYSTEM_PROMPT,
+    "WRITING_RULES": _WRITING_RULES,
+    "EXPLANATION_REWRITE_RULES": _EXPLANATION_REWRITE_RULES,
+    "REWRITE_CHECK_RULES": _REWRITE_CHECK_RULES,
+}
+
+#: Every name this module answers to through ``__getattr__``.
+PROMPT_NAMES = (*_SIMPLE, "GENERATION_SYSTEM_PROMPT")
+
+
+@lru_cache(maxsize=None)
+def prompts_for(ed: edition.Edition) -> dict:
+    """Every rule and system prompt, by name, in one edition's words."""
+    made = {name: _fill(template, ed) for name, template in _SIMPLE.items()}
+    system = _GENERATION_SYSTEM_PROMPT
+    for name in ("SCENARIO_AND_STEM_RULES", "ANSWER_RULES", "EXPLANATION_RULES", "WRITING_RULES"):
+        system = system.replace(f"<<{name}>>", made[name])
+    made["GENERATION_SYSTEM_PROMPT"] = _fill(system, ed)
+    return made
+
+
+def __getattr__(name: str) -> str:
+    """``WRITING_RULES`` and the rest, for the edition this process is."""
+    if name in PROMPT_NAMES:
+        return prompts_for(edition.current())[name]
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def _build_question_specs(num_questions: int, num_keys: int = 1, num_distractors: int = 3) -> List[dict]:
@@ -351,10 +414,14 @@ def build_prompt(
         question_specs = _build_question_specs(num_questions)
 
     parts = []
+    # The dash this edition writes with, and its rules: both are read here,
+    # when the prompt is built, so they are the running edition's.
+    dash = edition.current().dash
+    explanation_rules = prompts_for(edition.current())["EXPLANATION_RULES"]
 
     parts.append(
         "Below is one section of a training course. Identify the concept, product "
-        "or feature it teaches, then write certification questions about THAT — "
+        f"or feature it teaches, then write certification questions about THAT{dash}"
         "not about the exercise used to teach it.\n"
         "Draw on what you know about the subject; the section tells you what is in "
         "scope, it is not the answer key.\n"
@@ -365,7 +432,7 @@ def build_prompt(
         # model treats the course's own navigation as the thing to examine and
         # writes "What is the purpose of the Before You Start section?".
         parts.append(
-            f"**Topic (a filing label for the question — do NOT ask about it, "
+            f"**Topic (a filing label for the question{dash}do NOT ask about it, "
             f"and do NOT mention it in the question):** {slide.title}"
         )
     if slide.body_text:
@@ -386,12 +453,12 @@ def build_prompt(
         if spec["type"] == "multi":
             nc = spec["num_correct"]
             nd = spec["num_choices"] - nc
-            parts.append(f'  - Question {i+1}: MULTI-SELECT — the question asks for exactly {_num_word(nc)} '
+            parts.append(f'  - Question {i+1}: MULTI-SELECT{dash}the question asks for exactly {_num_word(nc)} '
                          f'answers ("Which {_num_word(nc)} ...?") '
                          f'({nc} correct answers + {nd} distractors = {spec["num_choices"]} total choices)')
         else:
             nd = spec["num_choices"] - 1
-            parts.append(f'  - Question {i+1}: SINGLE-SELECT — the question has one correct answer '
+            parts.append(f'  - Question {i+1}: SINGLE-SELECT{dash}the question has one correct answer '
                          f"(1 correct + {nd} distractors = {spec['num_choices']} total choices)")
 
     parts.append(f"- CRITICAL: All correct answers MUST come from the Source Material above")
@@ -424,7 +491,7 @@ For SINGLE-SELECT questions:
 }}
 ```
 
-For MULTI-SELECT questions — the question names how many it wants ("Which two ...?"):
+For MULTI-SELECT questions{dash}the question names how many it wants ("Which two ...?"):
 ```json
 {{
   "question_type": "multi",
@@ -438,7 +505,7 @@ For MULTI-SELECT questions — the question names how many it wants ("Which two 
 ```
 
 IMPORTANT: The explanation covers the correct answer(s) only, never the wrong options:
-{EXPLANATION_RULES}
+{explanation_rules}
 ```""")
 
     return "\n\n".join(parts)

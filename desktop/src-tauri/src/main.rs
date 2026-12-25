@@ -1,4 +1,4 @@
-// Windows desktop shell for the Pentaho Exam Bank.
+// Windows desktop shell for the Exam Bank (every edition).
 //
 // The app is a FastAPI server serving a React SPA. This shell exists to make
 // that look like a desktop program: it starts the bundled Python on a free
@@ -259,5 +259,5 @@ fn main() {
             }
         })
         .run(tauri::generate_context!())
-        .expect("error while running the Pentaho Exam Bank shell");
+        .expect("error while running the Exam Bank shell");
 }

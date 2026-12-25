@@ -11,11 +11,18 @@ it for review, with the reasons on its review history.
 Every check here has a rule the model was given (generation_prompts), so a
 question written to the rules passes. Deterministic checks first, then the
 model's: what a rule can settle is not a question to ask a model.
+
+One check is the edition's own: a bank for one product holds any question
+that names another product or uses its terms (``edition.forbidden_words``).
+An edition with no such words, the default one, has no such check.
 """
 from __future__ import annotations
 
+import re
+from functools import lru_cache
 from typing import Iterable, List, Tuple
 
+from .. import edition
 from .explanation_style import explanation_notes
 from .stem_text import form_notes
 from .validation import problems_with
@@ -36,12 +43,46 @@ _TO_APPROVED = {"draft": ["sme_review", "approved"], "sme_review": ["approved"],
 _TO_REVIEW = {"draft": ["sme_review"], "approved": ["sme_review"], "revised": ["sme_review"]}
 
 
+@lru_cache(maxsize=None)
+def _forbidden(words: tuple) -> re.Pattern:
+    """Any of `words` as a whole word, in any case. Longest first, so "job
+    entries" is found as itself; the space in one may be any white space."""
+    longest_first = sorted(set(words), key=len, reverse=True)
+    any_of = "|".join(r"\s+".join(map(re.escape, w.split())) for w in longest_first)
+    return re.compile(rf"(?<!\w)(?:{any_of})(?!\w)", re.IGNORECASE)
+
+
+def forbidden_word_notes(question) -> List[Tuple[str, str]]:
+    """(field, message) for each part of the question that names another
+    product or uses its terms; [] in an edition with no such words.
+
+    A whole word in any case: "Hops" and "a transformation" are found,
+    "shopping" and `order_transformation` are not. The message says which
+    word, and what this product has instead, in the edition's own words."""
+    ed = edition.current()
+    if not ed.forbidden_words:
+        return []
+    pattern = _forbidden(tuple(ed.forbidden_words))
+    answers = [*(question.keys or []), question.key, *(question.distractors or [])]
+    notes: List[Tuple[str, str]] = []
+    for field, texts in (("scenario", [question.scenario]), ("stem", [question.stem]),
+                         ("options", answers), ("explanation", [question.explanation])):
+        found = dict.fromkeys(
+            " ".join(m.group(0).split()) for t in texts for m in pattern.finditer(t or ""))
+        if found:
+            shown = ", ".join(f'"{word}"' for word in found)
+            notes.append((field, " ".join(filter(None, (
+                f"Names another product or uses its terms: {shown}.", ed.own_terms)))))
+    return notes
+
+
 def house_findings(question) -> List[Tuple[str, str]]:
     """Every deterministic check on a question, as (field, message)."""
     found = [(p.field, p.message) for p in problems_with(question)]
     found += form_notes(question.scenario or "", question.stem or "")
     found += [("explanation", m) for m in explanation_notes(question.explanation)]
     found += style_notes(question)
+    found += forbidden_word_notes(question)
     return found
 
 

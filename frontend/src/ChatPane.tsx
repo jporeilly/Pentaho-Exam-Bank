@@ -1,12 +1,17 @@
 /**
- * Content → AI Chat: ask about the Exam Bank, or about Pentaho's products.
+ * Content → AI Chat: ask about the Exam Bank, or about the product the
+ * courses teach.
  *
  * Every answer is built from two searches — this app's documentation and
- * docs.pentaho.com — and lists what it was given, numbered the way it cites
- * it: A1 opens that page in Documentation at its heading, P1 opens the
- * Pentaho page in the browser. When neither search finds anything the
- * backend does not ask the model at all, and this says so rather than
- * showing a guess.
+ * the product's documentation site — and lists what it was given, numbered
+ * the way it cites it: A1 opens that page in Documentation at its heading,
+ * P1 opens the product's page in the browser. When neither search finds
+ * anything the backend does not ask the model at all, and this says so
+ * rather than showing a guess.
+ *
+ * An edition whose product has no documentation server (src/editions.ts
+ * `hasProductDocs`) searches this app's documentation only: one source, no
+ * second switch, and no question about the product among the examples.
  *
  * The conversation is kept in this window's storage until "New
  * conversation", so leaving for the Bank and coming back does not lose it.
@@ -15,9 +20,17 @@
 import { useEffect, useRef, useState } from "react";
 import { CircleStop, ExternalLink, RotateCcw, Send } from "lucide-react";
 
-import { api, ApiError, type ChatAnswer, type ChatSource, type ChatTurn } from "./api";
+import {
+  api,
+  ApiError,
+  productGrounding,
+  type ChatAnswer,
+  type ChatSource,
+  type ChatTurn,
+} from "./api";
 import { DocMarkdown, openExternal } from "./DocMarkdown";
 import { linkCitations } from "./docLinks";
+import { edition } from "./edition";
 
 type Turn =
   | { role: "user"; content: string }
@@ -33,12 +46,7 @@ const HISTORY_KEY = "peb-chat";
 const SOURCES_KEY = "peb-chat-sources";
 const KEEP = 60;
 
-const STARTERS = [
-  "How do I publish an exam so learners get it?",
-  "What does draw headroom mean on the Report?",
-  "Which ports does Pentaho Server use?",
-  "How do I send an approved question back for review?",
-];
+const STARTERS = edition.chatStarters;
 
 function loadJson<T>(key: string, fallback: T, ok: (v: unknown) => boolean): T {
   try {
@@ -83,7 +91,7 @@ export function ChatPane({
   );
   const [mcp, setMcp] = useState<{ enabled: boolean; host: string }>({
     enabled: true,
-    host: "docs.pentaho.com",
+    host: edition.docsHost,
   });
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -96,10 +104,11 @@ export function ChatPane({
   // Whether the docs connection is on is a Settings matter; read it, do not
   // probe it — a probe is a network call, and Settings is where it is shown.
   useEffect(() => {
+    if (!edition.hasProductDocs) return; // one source: nothing to switch
     api
       .settings()
       .then(({ settings }) => {
-        let host = "docs.pentaho.com";
+        let host = edition.docsHost;
         try {
           host = new URL(settings.docs_mcp_url).hostname || host;
         } catch {
@@ -119,8 +128,11 @@ export function ChatPane({
     if (el) el.scrollTop = el.scrollHeight;
   }, [turns, busy, live]);
 
-  const pentahoOn = sources.pentahoDocs && mcp.enabled;
-  const noSource = !sources.appDocs && !pentahoOn;
+  // Without a product documentation server this app's own documentation is
+  // the one source, and it is always on, whatever an older build stored.
+  const appOn = !edition.hasProductDocs || sources.appDocs;
+  const productOn = edition.hasProductDocs && sources.pentahoDocs && mcp.enabled;
+  const noSource = !appOn && !productOn;
 
   async function ask(text: string) {
     const question = text.trim();
@@ -145,7 +157,7 @@ export function ChatPane({
     try {
       await api.chatStream(
         [...history, { role: "user", content: question }],
-        { appDocs: sources.appDocs, pentahoDocs: pentahoOn },
+        { appDocs: appOn, pentahoDocs: productOn },
         (event) => {
           if (event.type === "sources") {
             current = { answered: true, answer: "", sources: event.sources, grounding: event.grounding };
@@ -192,34 +204,38 @@ export function ChatPane({
     <div className="chat">
       <div className="chat-head">
         <p className="lede">
-          Ask about the Exam Bank or about Pentaho's products. Answers come only
-          from this app's documentation and {mcp.host}, and list the pages they
-          were built from.
+          {edition.hasProductDocs
+            ? `Ask about the Exam Bank or about ${edition.product}'s products. Answers come only ` +
+              `from this app's documentation and ${mcp.host}, and list the pages they were built from.`
+            : "Ask about the Exam Bank. Answers come only from this app's documentation, " +
+              "and list the pages they were built from."}
         </p>
         <div className="chat-tools">
           <span className="faint">Search</span>
           <label className="check">
             <input
               type="checkbox"
-              checked={sources.appDocs}
-              disabled={busy || (sources.appDocs && !pentahoOn)}
+              checked={appOn}
+              disabled={busy || (appOn && !productOn)}
               onChange={(e) => setSources((s) => ({ ...s, appDocs: e.target.checked }))}
             />
             This app's docs
           </label>
-          <label
-            className="check"
-            title={mcp.enabled ? "" : "The Pentaho docs connection is off in Settings."}
-          >
-            <input
-              type="checkbox"
-              checked={pentahoOn}
-              disabled={busy || !mcp.enabled || (pentahoOn && !sources.appDocs)}
-              onChange={(e) => setSources((s) => ({ ...s, pentahoDocs: e.target.checked }))}
-            />
-            {mcp.host}
-          </label>
-          {!mcp.enabled && <span className="faint">off in Settings</span>}
+          {edition.hasProductDocs && (
+            <label
+              className="check"
+              title={mcp.enabled ? "" : `The ${edition.product} docs connection is off in Settings.`}
+            >
+              <input
+                type="checkbox"
+                checked={productOn}
+                disabled={busy || !mcp.enabled || (productOn && !sources.appDocs)}
+                onChange={(e) => setSources((s) => ({ ...s, pentahoDocs: e.target.checked }))}
+              />
+              {mcp.host}
+            </label>
+          )}
+          {edition.hasProductDocs && !mcp.enabled && <span className="faint">off in Settings</span>}
           <span className="spacer" />
           <button
             type="button"
@@ -318,9 +334,11 @@ function Answer({
 }) {
   const byId = new Map(answer.sources.map((s) => [s.id, s]));
   const app = answer.sources.filter((s) => s.kind === "app");
-  const pentaho = answer.sources.filter((s) => s.kind === "pentaho");
-  const failed = answer.grounding.pentaho.error;
-  const host = answer.grounding.pentaho.host;
+  // Every source that is not this app's own is a product documentation page.
+  const product = answer.sources.filter((s) => s.kind !== "app");
+  const grounding = productGrounding(answer.grounding);
+  const failed = edition.hasProductDocs ? grounding.error : "";
+  const host = grounding.host ?? edition.docsHost;
 
   return (
     <div className="turn assistant">
@@ -350,7 +368,7 @@ function Answer({
       )}
 
       {app.length > 0 && <SourceList title="From this app's documentation" items={app} onOpen={onOpen} />}
-      {pentaho.length > 0 && <SourceList title={`From ${host}`} items={pentaho} onOpen={onOpen} />}
+      {product.length > 0 && <SourceList title={`From ${host}`} items={product} onOpen={onOpen} />}
 
       {answer.answered && answer.model && !writing && !answer.stopped && (
         <div className="turn-meta faint">
@@ -384,7 +402,7 @@ function SourceList({
             >
               <span className="cite">{s.id}</span>
               <span>{s.heading ? `${s.title} › ${s.heading}` : s.title}</span>
-              {s.kind === "pentaho" && <ExternalLink size={12} aria-hidden="true" />}
+              {s.kind !== "app" && <ExternalLink size={12} aria-hidden="true" />}
             </button>
           </li>
         ))}

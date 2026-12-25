@@ -1,7 +1,7 @@
 """The unit of source material a question is generated from.
 
 Every generation source — a Content Manager course's `guide.md` sections, the
-Pentaho docs over MCP, a PowerPoint deck — is read into a list of these, so the
+product's docs over MCP, a PowerPoint deck — is read into a list of these, so the
 generator, the prompt builder and the key validator work the same way whatever
 the material came from.
 

@@ -24,6 +24,7 @@ import {
   type ImportPreview,
   type ImportResult,
 } from "./api";
+import { edition } from "./edition";
 
 const ACCEPT = ".csv,.json,.xlsx,.xml,.txt";
 
@@ -89,7 +90,8 @@ export function ImportPane({ onImported }: { onImported?: () => void } = {}) {
     }
   }
 
-  /** Ask docs.pentaho.com about every question in the file. Changes nothing. */
+  /** Ask the product's documentation about every question in the file.
+   *  Changes nothing. Offered only where the edition has such a site. */
   async function checkDocs() {
     if (!preview) return;
     setChecking(true);
@@ -269,21 +271,23 @@ export function ImportPane({ onImported }: { onImported?: () => void } = {}) {
             >
               Select none
             </button>
-            <button
-              className="secondary info"
-              onClick={checkDocs}
-              disabled={busy || checking}
-              title="Look each question up in docs.pentaho.com and say whether the docs back its answer. Nothing is imported or changed."
-            >
-              {checking ? "Checking the docs…" : "Check answers against docs.pentaho.com"}
-            </button>
+            {edition.hasProductDocs && (
+              <button
+                className="secondary info"
+                onClick={checkDocs}
+                disabled={busy || checking}
+                title={`Look each question up in ${edition.docsHost} and say whether the docs back its answer. Nothing is imported or changed.`}
+              >
+                {checking ? "Checking the docs…" : `Check answers against ${edition.docsHost}`}
+              </button>
+            )}
             {keep.size === 0 && <span className="faint">Nothing selected.</span>}
           </div>
 
           {docsError && <div className="banner">{docsError}</div>}
           {tally && (
             <p className="muted" role="status">
-              docs.pentaho.com backs {tally.supported} of {docs!.length} answers
+              {edition.docsHost} backs {tally.supported} of {docs!.length} answers
               {tally.missing > 0 && `; ${tally.missing} not found there - worth a look`}
               {tally.failed > 0 && `; ${tally.failed} could not be checked`}.
             </p>

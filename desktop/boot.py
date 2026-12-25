@@ -58,7 +58,7 @@ def _plain(path):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Start the Pentaho Exam Bank backend.")
+    ap = argparse.ArgumentParser(description="Start the Exam Bank backend.")
     ap.add_argument("--port", type=int, required=True)
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--app-dir", default=None)

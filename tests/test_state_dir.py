@@ -14,16 +14,26 @@ from pathlib import Path
 
 import pytest
 
+from exam_bank import edition
 from exam_bank.utils import config
 
 REPO = Path(__file__).resolve().parents[1]
+
+
+def _checkout_state() -> Path:
+    """Where a checkout keeps its state: assets/ for the default edition,
+    assets/<edition id> for any other, so two editions run from one
+    checkout never share a bank."""
+    ed = edition.current()
+    base = config.PROJECT_ROOT / "assets"
+    return base if ed.id == edition.DEFAULT_ID else base / ed.id
 
 
 def test_a_checkout_keeps_its_assets_directory(monkeypatch):
     """Unset is every development machine, and must behave exactly as before."""
     monkeypatch.delenv("PEB_STATE_DIR", raising=False)
 
-    assert config.state_dir() == config.PROJECT_ROOT / "assets"
+    assert config.state_dir() == _checkout_state()
 
 
 def test_the_environment_can_move_it(monkeypatch, tmp_path):
@@ -36,7 +46,7 @@ def test_the_environment_can_move_it(monkeypatch, tmp_path):
 def test_whitespace_is_not_a_setting(monkeypatch):
     monkeypatch.setenv("PEB_STATE_DIR", "   ")
 
-    assert config.state_dir() == config.PROJECT_ROOT / "assets"
+    assert config.state_dir() == _checkout_state()
 
 
 def test_the_code_root_is_not_the_state_root(monkeypatch, tmp_path):

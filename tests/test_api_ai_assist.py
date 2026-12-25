@@ -421,6 +421,7 @@ def test_the_explanation_prompt_carries_the_course_page(client, db_path, course,
 # --- the rewrite's rules -------------------------------------------------------
 
 
+@pytest.mark.default_edition
 def test_the_rewrite_asks_for_a_proofread_and_a_correct_only_explanation(question, monkeypatch):
     calls = _capture(monkeypatch, REWRITE)
 
@@ -551,6 +552,7 @@ TRANSFORMATION = _rewrite_of(
     ["Prints a report", "Installs the server", "Backs up a database"])
 
 
+@pytest.mark.default_edition
 def test_a_bulk_rewrite_proposes_and_saves_nothing_until_accepted(client, question, db_path, monkeypatch):
     _add(db_path, id="q-two", stem="Where does a job run?", key="On Carte or locally",
          distractors=["Only in the browser", "Only on Linux", "Inside the database"],
@@ -604,6 +606,7 @@ def test_accepting_refuses_a_question_edited_since_its_rewrite(client, question,
     assert _bank(db_path, "q-ai").stem == question.stem
 
 
+@pytest.mark.default_edition
 def test_accepting_skips_what_cannot_be_taken(client, question, db_path, monkeypatch):
     _add(db_path, id="q-same", stem="Same stem?", key="Yes", distractors=["No", "Maybe", "Never"],
          explanation=CLEAN)
@@ -694,6 +697,7 @@ def _standalone(monkeypatch, check):
     return seen
 
 
+@pytest.mark.default_edition
 def test_the_check_approves_a_question_that_passes_everything(client, db_path, monkeypatch):
     _add(db_path, id="q-clean", scenario="A team loads orders every night.",
          stem="What does a transformation do?", key="Moves and shapes rows",
@@ -763,6 +767,7 @@ def test_generation_carries_the_answer_rules():
     assert at == sorted(at)
 
 
+@pytest.mark.default_edition
 def test_every_check_has_a_rule_the_model_is_given():
     """A question written to the rules passes the gate: each check the gate
     runs is named in a rule the prompts carry (the owner, 2026-10-11)."""
@@ -809,6 +814,7 @@ def test_every_prompt_carries_the_writing_standard(question, monkeypatch):
     assert all(gp.WRITING_RULES in p["prompt"] for p in prompts)
 
 
+@pytest.mark.default_edition
 def test_a_rewrite_comes_back_tidied_with_what_is_left_noted(client, question, monkeypatch):
     _stub_generate(monkeypatch, json.dumps({
         "scenario": "A team enriches 'sales' records with a 'Stream Lookup' step.",

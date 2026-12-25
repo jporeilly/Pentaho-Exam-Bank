@@ -17,6 +17,8 @@ from exam_bank.api.routers import generation as generation_router
 from exam_bank.core.bank import Certification, Question, ExamBankDB
 from exam_bank.utils.config import config
 
+from .conftest import own_course
+
 
 def _wait(client, job_id, *, timeout=5.0):
     """Poll until the job leaves `running`. The worker is a real thread, so a
@@ -62,7 +64,7 @@ def course(tmp_path, monkeypatch):
     lab = root / "demo-course" / "01-lab"
     lab.mkdir(parents=True)
     (root / "demo-course" / "course.json").write_text(
-        json.dumps({"title": "Demo"}), encoding="utf-8")
+        json.dumps(own_course(title="Demo")), encoding="utf-8")
     (lab / "guide.md").write_text(
         "## Section One\n\n" + ("Prose enough to ground a question on. " * 5)
         + "\n\n## Section Two\n\n" + ("More prose for the second section. " * 5),
@@ -115,7 +117,7 @@ class TestGenerationValidation:
         root = tmp_path / "thin"
         lab = root / "thin-course" / "01-lab"
         lab.mkdir(parents=True)
-        (root / "thin-course" / "course.json").write_text("{}", encoding="utf-8")
+        (root / "thin-course" / "course.json").write_text(json.dumps(own_course()), encoding="utf-8")
         (lab / "guide.md").write_text("## Tiny\n\ntoo short", encoding="utf-8")
         monkeypatch.setattr(config, "pcm_courses_dir", str(root))
 

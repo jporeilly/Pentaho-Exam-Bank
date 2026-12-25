@@ -22,6 +22,12 @@ OTHER = SearchResult(title="Sort rows", link="https://docs.pentaho.com/pdi/sort-
                      content="Sort rows orders the stream by the fields you choose.")
 
 
+# An address in Settings: an edition whose product has no documentation
+# server of its own (tests/test_edition_words.py) searches only what is
+# typed there, and these tests are about judging what a search returns.
+DOCS = "https://docs.example.test/~gitbook/mcp"
+
+
 @pytest.fixture
 def docs(monkeypatch):
     queries = []
@@ -32,6 +38,7 @@ def docs(monkeypatch):
 
     monkeypatch.setattr(mcp_client, "search", fake)
     monkeypatch.setattr(config, "validation_threshold", 0.7)
+    monkeypatch.setattr(config, "docs_mcp_url", DOCS)
     return queries
 
 
@@ -75,6 +82,7 @@ def test_a_failed_search_is_an_error_not_a_verdict(monkeypatch):
         raise mcp_client.McpError("docs.pentaho.com did not answer")
 
     monkeypatch.setattr(mcp_client, "search", down)
+    monkeypatch.setattr(config, "docs_mcp_url", DOCS)
     result = docs_check.check(q("Text File Input"))
 
     assert result["status"] == "error" and "did not answer" in result["detail"]
@@ -99,6 +107,7 @@ def test_the_endpoint_answers_in_order_and_writes_nothing(docs, monkeypatch):
 
 def test_the_endpoint_says_when_the_docs_connection_is_off(monkeypatch):
     monkeypatch.setattr(config, "docs_mcp_enabled", False)
+    monkeypatch.setattr(config, "docs_mcp_url", DOCS)
     response = TestClient(app).post("/api/import/check-docs", json={"questions": [{"stem": "x?"}]})
 
     assert response.status_code == 409 and "off in Settings" in response.json()["detail"]

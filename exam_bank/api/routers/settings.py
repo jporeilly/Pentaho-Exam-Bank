@@ -25,6 +25,7 @@ from typing import Any, Callable
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from ... import edition
 from ...core import auto_backup, auto_export, gpu_advice
 from ...core.bank import BLOOM_LEVELS, DIFFICULTIES
 from ...core.exporter import FORMATS
@@ -113,7 +114,7 @@ EDITABLE: dict[str, Callable[[Any], Any]] = {
     "ollama_enabled": bool,
     "ollama_num_ctx": lambda v: max(0, int(v)),
     "docs_mcp_enabled": bool,
-    "docs_mcp_url": lambda v: _web_address(v, "The Pentaho docs MCP server"),
+    "docs_mcp_url": lambda v: _web_address(v, f"The {edition.current().product} docs MCP server"),
     "pcm_courses_dir": lambda v: _directory(v, "The Content Manager courses directory"),
     "output_folder": lambda v: str(v).strip(),
     "duplicate_threshold": lambda v: _fraction(v, "The duplicate threshold"),

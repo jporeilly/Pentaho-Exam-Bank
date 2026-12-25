@@ -7,6 +7,22 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+### Added
+
+- **A Kilnmark edition of the Exam Bank.** One code base, an edition
+  switch (`VITE_PCM_EDITION`, or the marker an installer stages; the
+  default is unchanged). The Kilnmark Exam Bank has its own name, icons,
+  wizard pictures, identifier and registry key, so both editions install
+  side by side and never share a bank. It lists only Kilnmark courses, is
+  told where they are by the Kilnmark Content Editor, writes questions in
+  Kilnmark's own terms and British spelling, holds a question that names
+  another product, has its own in-app guide, has no product documentation
+  connection and no Accreditation screen, and writes the course's own exam
+  file on Publish (there is no course repository to push to yet).
+  `npm run dist:kilnmark` in `desktop/` builds its installer, which can
+  install for one person without an administrator. See
+  `docs/EDITIONS.md`.
+
 ### Fixed
 
 - **A rebuild of the bundled Python could ship an app that does not start.**

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ImportPane } from "./ImportPane";
 import type { ImportedQuestion, ImportPreview, Question } from "./api";
+import { edition } from "./edition";
 
 const CERTS = [
   {
@@ -329,7 +330,9 @@ describe("saving", () => {
   });
 });
 
-describe("checking against docs.pentaho.com", () => {
+// The docs check is offered only by an edition whose product has a
+// documentation server; edition.test.ts holds that the others show no button.
+describe.skipIf(!edition.hasProductDocs)("checking against docs.pentaho.com (skipped in an edition with no docs server)", () => {
   // The docs check existed since the NiceGUI days with no button anywhere.
   it("says per question whether the docs back the answer, and imports nothing", async () => {
     const calls = mockApi({

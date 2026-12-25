@@ -12,15 +12,7 @@ from ...core import providers, question_generation, question_refinement, questio
 from ...core.bank import BLOOM_LEVELS, DIFFICULTIES, STATUS_LABELS, STATUS_TRANSITIONS, STATUSES, ExamBankDB
 from ...core.course_filing import refile_id
 from ...core.explanation_style import explanation_notes
-from ...core.generation_prompts import (
-    ANSWER_RULES,
-    EXPLANATION_REWRITE_RULES,
-    EXPLANATION_RULES,
-    PROOFREAD_RULES,
-    REWRITE_CHECK_RULES,
-    SCENARIO_AND_STEM_RULES,
-    WRITING_RULES,
-)
+from ...core import generation_prompts as gp
 from ...core.grounding import Grounding, grounding_for
 from ...core.question_gate import house_findings, pass_gate, unique
 from ...core.rewrite_checks import preservation_notes
@@ -74,14 +66,14 @@ def house_style() -> dict[str, Any]:
     # keeps, and what every question passes before it is approved.
     return {
         "sections": [
-            {"title": "Scenario and question", "rules": SCENARIO_AND_STEM_RULES},
-            {"title": "Answers", "rules": ANSWER_RULES},
-            {"title": "Explanation", "rules": EXPLANATION_RULES},
-            {"title": "Quotes, names and punctuation", "rules": WRITING_RULES},
+            {"title": "Scenario and question", "rules": gp.SCENARIO_AND_STEM_RULES},
+            {"title": "Answers", "rules": gp.ANSWER_RULES},
+            {"title": "Explanation", "rules": gp.EXPLANATION_RULES},
+            {"title": "Quotes, names and punctuation", "rules": gp.WRITING_RULES},
             {"title": "When a question is rewritten",
-             "rules": PROOFREAD_RULES + "\n" + EXPLANATION_REWRITE_RULES},
+             "rules": gp.PROOFREAD_RULES + "\n" + gp.EXPLANATION_REWRITE_RULES},
             {"title": "What every question is checked for before it is approved",
-             "rules": REWRITE_CHECK_RULES},
+             "rules": gp.REWRITE_CHECK_RULES},
         ]
     }
 

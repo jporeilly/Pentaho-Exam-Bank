@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from exam_bank.core import distribution
+from exam_bank.core import distribution, words
 from exam_bank.core.distribution import DistributionRefused, preflight, release
 
 GIT = distribution.find_git()
@@ -158,7 +158,7 @@ def test_the_push_carries_exactly_the_exam_and_the_version(repos):
     unreleased = changelog.split("## [0.5.0]")[0]
     assert "Nothing yet." not in unreleased
     assert "### Changed" in unreleased and "The Lab exam published from the Exam Bank" in unreleased
-    assert "1 question —" in unreleased  # singular
+    assert words.dashed("1 question — edited") in unreleased  # singular
     assert "edited: q1" in unreleased and "0.1.10 → 0.1.11" in unreleased
 
     # Distribution: exactly the two files; the published course.json changes

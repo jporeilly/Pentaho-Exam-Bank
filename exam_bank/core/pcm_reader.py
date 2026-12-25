@@ -19,7 +19,9 @@ import re
 from pathlib import Path
 from typing import List
 
+from .. import edition as _edition
 from .source import SlideInfo
+from .words import join_citation
 
 
 def read_course_json(path):
@@ -49,6 +51,11 @@ def list_pcm_courses(courses_dir) -> List[dict]:
     A course is any direct subdirectory containing a ``course.json``. Title
     comes from course.json ``title`` (then ``id``), else the humanised slug.
     Returns [] when the directory is missing/empty.
+
+    Only this edition's courses are listed (``edition.owns_course``): a
+    course says whose it is in its ``course.json``, and a bank that showed
+    another edition's could file its questions into them. A course whose
+    file cannot be read is the default edition's, as before.
     """
     root = Path(courses_dir) if courses_dir else None
     if not root or not root.is_dir():
@@ -61,12 +68,15 @@ def list_pcm_courses(courses_dir) -> List[dict]:
         if not cj.is_file():
             continue
         title = ""
+        data = None
         try:
             data = read_course_json(cj)
             if isinstance(data, dict):
                 title = str(data.get("title") or data.get("id") or "").strip()
         except Exception:
             title = ""
+        if not _edition.owns_course(data if isinstance(data, dict) else {}):
+            continue
         out.append({"slug": child.name, "title": title or _humanise(child.name)})
     return out
 
@@ -263,7 +273,7 @@ def _pieces(heading, body: str, max_chars: int, level: int = 3):
     for sub_heading, sub_body in named:
         # Keep the parent in the title so a question's topic still says which
         # part of the course it came from.
-        combined = f"{heading} — {sub_heading}" if heading else sub_heading
+        combined = join_citation(heading, sub_heading)
         yield from _pieces(combined, sub_body, max_chars, level + 1)
 
 
@@ -312,7 +322,7 @@ def load_pcm_course(
             for piece_heading, prose in _pieces(heading, body, max_chars):
                 if len(prose) < _MIN_SECTION_CHARS:
                     continue
-                title = f"{lab_title} — {piece_heading}" if piece_heading else lab_title
+                title = join_citation(lab_title, piece_heading)
                 # Prepend the heading so the model sees the section topic in-context.
                 notes = f"{piece_heading}\n\n{prose}" if piece_heading else prose
                 slides.append(SlideInfo(

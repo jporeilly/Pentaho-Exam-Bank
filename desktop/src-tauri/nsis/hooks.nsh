@@ -1,4 +1,4 @@
-; Installer hooks for the Pentaho Exam Bank.
+; Installer hooks for the Exam Bank, every edition.
 ;
 ; Deliberately hooks rather than a full template override. Tauri renders its
 ; own installer.nsi at bundle time and it already handles the webview
@@ -17,7 +17,27 @@
 ; reads the DEFAULT value of HKLM\SOFTWARE\Pentaho\ExamBank and expects an
 ; install DIRECTORY (api/peb.py, _PEB_KEY). PLAN.md called the key
 ; "QuestionBank", which is the pre-rename name and would never be read.
-!define PEB_REGKEY "SOFTWARE\Pentaho\ExamBank"
+;
+; The words that differ by edition. An edition's own hooks file defines
+; them and then includes this one (nsis/kilnmark-hooks.nsh); with
+; nothing defined they are the default edition's, so the default
+; installer is what it always was.
+;
+;   PEB_EDITION_REGKEY    the discovery key
+;   PEB_EDITION_REGROOT   its parent, removed on uninstall when empty
+;   PEB_EDITION_HIVE      HKLM for an all-users-only installer; SHCTX
+;                         for one that also installs per user
+;   PEB_EDITION_ID        the shell's identifier: the folder under
+;                         %APPDATA% that holds the author's bank
+;   PEB_EDITION_NO_COURSE_SEARCH   defined = do not look for a Content
+;                         Manager checkout after installing
+!ifndef PEB_EDITION_REGKEY
+  !define PEB_EDITION_REGKEY "SOFTWARE\Pentaho\ExamBank"
+  !define PEB_EDITION_REGROOT "SOFTWARE\Pentaho"
+  !define PEB_EDITION_HIVE HKLM
+  !define PEB_EDITION_ID "com.pentaho.exam-bank"
+!endif
+!define PEB_REGKEY "${PEB_EDITION_REGKEY}"
 
 !macro NSIS_HOOK_PREINSTALL
   ; Clear the two vendored trees before laying down new ones.
@@ -35,7 +55,7 @@
   RMDir /r "$INSTDIR\app"
   RMDir /r "$INSTDIR\python"
   ; The bundled seed of a seeded installer is replaced wholesale too. The
-  ; copy an author works in lives in %APPDATA%\com.pentaho.exam-bank\pcm-seed
+  ; copy an author works in lives in %APPDATA%\<the edition's id>\pcm-seed
   ; and nothing here touches it.
   RMDir /r "$INSTDIR\seed"
 !macroend
@@ -50,11 +70,11 @@
   ; views for exactly this reason; we write both so either order works.
   DetailPrint "Registering the Exam Bank for the Content Editor..."
   SetRegView 64
-  WriteRegStr HKLM "${PEB_REGKEY}" "" "$INSTDIR"
-  WriteRegStr HKLM "${PEB_REGKEY}" "Version" "${VERSION}"
+  WriteRegStr ${PEB_EDITION_HIVE} "${PEB_REGKEY}" "" "$INSTDIR"
+  WriteRegStr ${PEB_EDITION_HIVE} "${PEB_REGKEY}" "Version" "${VERSION}"
   SetRegView 32
-  WriteRegStr HKLM "${PEB_REGKEY}" "" "$INSTDIR"
-  WriteRegStr HKLM "${PEB_REGKEY}" "Version" "${VERSION}"
+  WriteRegStr ${PEB_EDITION_HIVE} "${PEB_REGKEY}" "" "$INSTDIR"
+  WriteRegStr ${PEB_EDITION_HIVE} "${PEB_REGKEY}" "Version" "${VERSION}"
   SetRegView lastused
 
   ; Find the Content Manager's courses, so the app opens on them instead of
@@ -69,9 +89,11 @@
   ; PCM_REPO, to the Content Editor's own hint, and to a sibling checkout,
   ; and Settings has a field for it - so a machine with no courses on it gets
   ; an app that asks, not an install that fails.
+  !ifndef PEB_EDITION_NO_COURSE_SEARCH
   DetailPrint "Looking for Content Manager courses..."
   nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\provisioning\find-courses.ps1"'
   Pop $0
+  !endif
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
@@ -84,9 +106,9 @@
   ; no longer exists.
   DetailPrint "Removing the Exam Bank registration..."
   SetRegView 64
-  DeleteRegKey HKLM "${PEB_REGKEY}"
+  DeleteRegKey ${PEB_EDITION_HIVE} "${PEB_REGKEY}"
   SetRegView 32
-  DeleteRegKey HKLM "${PEB_REGKEY}"
+  DeleteRegKey ${PEB_EDITION_HIVE} "${PEB_REGKEY}"
   SetRegView lastused
 
   ; The vendored trees, which the installer created and Tauri's own uninstall
@@ -96,7 +118,7 @@
   RMDir /r "$INSTDIR\python"
   RMDir /r "$INSTDIR\seed"
 
-  ; The user's bank is NOT removed. It lives in %APPDATA%\com.pentaho.exam-bank
+  ; The user's bank is NOT removed. It lives in %APPDATA%\<the edition's id>
   ; and is their work, not ours - the same rule every app in this suite
   ; follows. Uninstalling a tool must not delete what was made with it.
 !macroend

@@ -8,6 +8,8 @@ from exam_bank.core.pcm_reader import (
     list_pcm_courses, list_pcm_labs, load_pcm_course, clean_markdown,
 )
 
+from .conftest import own_course
+
 
 @pytest.fixture
 def courses_dir(tmp_path):
@@ -15,7 +17,7 @@ def courses_dir(tmp_path):
     course = tmp_path / "developer-ai-speciality"
     course.mkdir()
     (course / "course.json").write_text(
-        json.dumps({"id": "developer-ai-speciality", "title": "Developer – AI Speciality"}),
+        json.dumps(own_course(id="developer-ai-speciality", title="Developer – AI Speciality")),
         encoding="utf-8",
     )
     lab = course / "03-llm-integration"

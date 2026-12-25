@@ -21,6 +21,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Callable, List
 
+from ..core import words
+
 # Finished jobs are kept so a client that polls late still gets its results.
 # Capped so a long session cannot grow without bound.
 _MAX_RETAINED = 40
@@ -134,7 +136,7 @@ def start(kind: str, work: Callable[[Job], List[Any]], requested: int = 0) -> Jo
         try:
             job.result = work(job) or []
             job.status = DONE
-            job.message = job.message or f"Done — {len(job.result)} produced"
+            job.message = job.message or words.dashed(f"Done — {len(job.result)} produced")
         except JobCancelled:
             job.status = CANCELLED
             job.message = "Cancelled"

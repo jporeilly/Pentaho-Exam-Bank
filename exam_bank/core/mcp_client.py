@@ -36,6 +36,8 @@ import urllib.request
 from dataclasses import dataclass
 from typing import List
 
+from .. import edition as _edition
+
 #: The search tool GitBook's MCP server offers. Its schema is ``{query}`` only
 #: (``additionalProperties: false``), so nothing else is sent.
 SEARCH_TOOL = "searchDocumentation"
@@ -127,7 +129,7 @@ def probe(url: str, timeout: float = 8.0) -> dict:
     init = _call(url, "initialize", {
         "protocolVersion": PROTOCOL_VERSION,
         "capabilities": {},
-        "clientInfo": {"name": "pentaho-exam-bank", "version": "1"},
+        "clientInfo": {"name": _edition.current().client_name, "version": "1"},
     }, 1, timeout)
     listed = _call(url, "tools/list", {}, 2, timeout)
     info = init.get("serverInfo") or {}

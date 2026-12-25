@@ -17,7 +17,8 @@ with no room left to answer in produces nothing.
 
 from __future__ import annotations
 
-from .generation_prompts import GENERATION_SYSTEM_PROMPT, build_prompt
+from . import generation_prompts as gp
+from .generation_prompts import build_prompt
 from .source import SlideInfo
 
 # English averages roughly four characters per token. This is an estimate and
@@ -58,7 +59,7 @@ def prompt_overhead_chars() -> int:
     source. Measured against an empty section, so what is left is exactly the
     fixed cost."""
     empty = SlideInfo(index=0, speaker_notes="", title="")
-    return len(GENERATION_SYSTEM_PROMPT) + len(build_prompt(empty))
+    return len(gp.GENERATION_SYSTEM_PROMPT) + len(build_prompt(empty))
 
 
 def source_budget_chars(num_ctx: int) -> int:

@@ -5,7 +5,9 @@ model follows most of it and misses some, and the bank was written before it
 existed: in 2026-10 its 489 questions put 143 spans in single quotes for six
 different reasons (field names, values, paths, step names, ordinary words,
 an option's text), wrote "Stream Lookup" 15 times against PDI's "Stream
-lookup", and held 26 curly quotes and 5 contractions.
+lookup", and held 26 curly quotes and 5 contractions. (That bank was the
+default edition's. Whose names are put right is the edition's:
+``Edition.names_module``.)
 
 Two layers, both deterministic - whether text follows a rule is not a
 question to ask another model:
@@ -32,8 +34,13 @@ import json
 import re
 from typing import Callable, List, Tuple
 
+import importlib
+from dataclasses import dataclass
+from functools import lru_cache
+from typing import Optional
+
+from .. import edition
 from .inline_format import blocks
-from .pdi_names import JOB_ENTRIES, STEPS
 
 # --- Code is left alone ------------------------------------------------------
 
@@ -70,15 +77,41 @@ def _without_code(text: str) -> str:
     return _CODE.sub(" ", _FENCED.sub(" ", text))
 
 
-# --- PDI's names -----------------------------------------------------------
+# --- The product's names ------------------------------------------------------
 
-# Several words only: a one-word name ("Calculator") has no case to get wrong.
-_NAMES = sorted({n for n in (*STEPS, *JOB_ENTRIES) if " " in n.strip()}, key=len, reverse=True)
-_BY_LOWER = {n.lower(): n for n in _NAMES}
-_NAME = re.compile(
-    r"(?<![\w/])(" + "|".join(re.escape(n) for n in _NAMES) + r")(s?)(?![\w/])",
-    re.IGNORECASE,
-)
+# Which product's names is the edition's business (``Edition.names_module``):
+# a bank for one product never puts another's capitals on a phrase, and never
+# checks a flow line against another's components. An edition with no list
+# changes no capitals and checks no flow line's names.
+
+
+@dataclass(frozen=True)
+class _Vocabulary:
+    exact: frozenset            # every name, as the product writes it
+    by_lower: dict              # several-word names, lower case -> the product's own
+    pattern: Optional[re.Pattern]   # finds a several-word name in any case; None with no names
+    flow: frozenset             # every name a flow line may hold, lower case
+
+
+@lru_cache(maxsize=None)
+def _vocabulary_of(module: str) -> _Vocabulary:
+    if not module:
+        return _Vocabulary(frozenset(), {}, None, frozenset())
+    listed = importlib.import_module(f"{__package__}.{module}")
+    names = tuple(listed.NAMES)
+    # Several words only: a one-word name ("Calculator") has no case to get wrong.
+    several = sorted({n for n in names if " " in n.strip()}, key=len, reverse=True)
+    pattern = re.compile(
+        r"(?<![\w/])(" + "|".join(re.escape(n) for n in several) + r")(s?)(?![\w/])",
+        re.IGNORECASE,
+    ) if several else None
+    flow = {n.lower() for n in (*names, *getattr(listed, "FLOW_LINE_NAMES", ()))}
+    return _Vocabulary(frozenset(names), {n.lower(): n for n in several}, pattern, frozenset(flow))
+
+
+def _vocabulary() -> _Vocabulary:
+    """The names of the product this edition's courses teach."""
+    return _vocabulary_of(edition.current().names_module)
 
 
 def _title_case(s: str) -> bool:
@@ -87,9 +120,9 @@ def _title_case(s: str) -> bool:
     return all(w[0].isupper() for w in words if w[0].isalpha()) and not s.isupper()
 
 
-def _pdi_case(m: re.Match) -> str:
+def _own_case(m: re.Match) -> str:
     found, plural = m.group(1), m.group(2)
-    canonical = _BY_LOWER[found.lower()]
+    canonical = _vocabulary().by_lower[found.lower()]
     # Only the Title Case slip: "a merge join" in lower case is the idea, not
     # the step, and is left as written. "Stream Lookups" -> "Stream lookups".
     if found != canonical and _title_case(found):
@@ -112,9 +145,10 @@ _IDENTIFIER = re.compile(r"^(?=\S+$)(?:.*[_$/\\%{}\[\]:=*<>|]|.*[a-z][A-Z]|.*\.\
 
 def _unquote(m: re.Match) -> str:
     inner = m.group(1)
-    if inner.lower() in _BY_LOWER:
-        return _BY_LOWER[inner.lower()]
-    if inner in STEPS or inner in JOB_ENTRIES:
+    names = _vocabulary()
+    if inner.lower() in names.by_lower:
+        return names.by_lower[inner.lower()]
+    if inner in names.exact:
         return inner
     if _IDENTIFIER.match(inner) and "`" not in inner:
         return f"`{inner}`"
@@ -172,8 +206,8 @@ def _tidy_prose(s: str) -> str:
     s = s.replace(" -> ", " → ")
     s = _outside_double_quotes(s, lambda part: _NOT_RE.sub(_expand, part))
     s = _SINGLE.sub(_unquote, s)
-    s = _NAME.sub(_pdi_case, s)
-    return s
+    name = _vocabulary().pattern
+    return name.sub(_own_case, s) if name else s
 
 
 # A bare number in code: "a quantity of `2`". A number in a sentence is
@@ -247,8 +281,8 @@ def text_notes(text: str) -> List[str]:
     if doubles:
         shown = ", ".join(f'"{s}"' for s in doubles[:3])
         notes.append(
-            f"Quotes around {shown}. A value goes in `code`; a label or step "
-            "name takes no quotes."
+            f"Quotes around {shown}. A value goes in `code`; a label or "
+            f"{edition.current().component} name takes no quotes."
         )
     contractions = [w for w in _OTHER_CONTRACTION.findall(prose) if not _POSSESSIVE_OK.match(w)]
     if contractions:
@@ -270,18 +304,20 @@ _CODE_WORD = re.compile(
 )
 
 
-# Every name a flow line may hold, any case: PDI's own.
-_ANY_NAME = {n.lower() for n in (*STEPS, *JOB_ENTRIES)}
-
-
 def flow_notes(text: str) -> List[str]:
     """Notes on an explanation's flow lines (Table input → Filter rows).
 
     The first live trial (2026-10-10) drew a flow in six of seven
     explanations, and named "Preview" and "Input step" in them - neither is
-    a step. A flow that names what PDI has no step for teaches the wrong
-    thing, so each name is checked against PDI's own.
+    a step. A flow that names what the product has no step for teaches the
+    wrong thing, so each name is checked against the product's own (the
+    edition's list: every name a flow line may hold, in any case). An
+    edition with no list has nothing to check a name against, so only the
+    count of flow lines is noted.
     """
+    ed = edition.current()
+    known = _vocabulary().flow
+    trailing = re.compile(rf"^(?:the|a|an)\s+|\s+{re.escape(ed.component)}$", re.I) if ed.component else None
     lines = [line for line in _FENCED.sub("", text or "").split("\n") if "→" in line]
     notes: List[str] = []
     if len(lines) > 1:
@@ -290,14 +326,15 @@ def flow_notes(text: str) -> List[str]:
     for line in lines:
         for part in line.split("→"):
             written = part.strip().strip("`*").strip()
-            name = re.sub(r"^(?:the|a|an)\s+|\s+step$", "", written, flags=re.I)
-            if name and name.lower() not in _ANY_NAME and written not in unknown:
+            name = trailing.sub("", written) if trailing else written
+            if known and name and name.lower() not in known and written not in unknown:
                 unknown.append(written)
     if unknown:
         shown = ", ".join(f'"{u}"' for u in unknown[:3])
         notes.append(
-            f"The flow line names {shown}, which PDI has no step called. Use "
-            "PDI's step names, or drop the line."
+            f"The flow line names {shown}, which {ed.product_short} has no "
+            f"{ed.component} called. Use {ed.product_short}'s {ed.component} "
+            "names, or drop the line."
         )
     return notes
 

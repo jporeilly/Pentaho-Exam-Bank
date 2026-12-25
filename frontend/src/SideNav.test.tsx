@@ -20,13 +20,17 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { edition } from "./edition";
 import { SideNav, type Tab } from "./SideNav";
 
-const HEADINGS = ["Content", "Questions", "Learners", "System"];
+// An edition without the Accreditation screen (src/editions.ts
+// `accreditationScreen`) has no Learners group: the screen was all it held.
+const LEARNERS = edition.accreditationScreen;
+const HEADINGS = ["Content", "Questions", ...(LEARNERS ? ["Learners"] : []), "System"];
 const ITEMS = [
   "Courses", "Generate", "Import", "AI Chat",
   "Bank", "Report", "Exam paper", "Publish",
-  "Accreditation",
+  ...(LEARNERS ? ["Accreditation"] : []),
   "Settings", "Admin", "Documentation",
 ];
 
@@ -53,7 +57,7 @@ describe("the rail", () => {
     expect(groups).toEqual([
       "rail__group group-content",
       "rail__group group-questions",
-      "rail__group group-learners",
+      ...(LEARNERS ? ["rail__group group-learners"] : []),
       "rail__group group-system",
     ]);
   });
